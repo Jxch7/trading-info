@@ -397,10 +397,88 @@
     return { steps: s, direction, thesis, invalidation: stop, positionPct: posPct, fact };
   }
 
+  /* ---------- 7. Predictions: score every coin with the desk's own rules ----------
+   * One scoring function, used both live and in the backtest, so the hit rates shown
+   * describe exactly the model that makes today's call. Daily candles only, plus
+   * optional live extras (4h structure, funding) that the backtest cannot see.
+   *   weekly bias  ×3  price vs 1400-day average (= 200-week average) and its 28-day slope
+   *   daily bias   ×2  price vs 50-day average and its 5-day slope
+   *   4h structure ×1  live only
+   *   momentum     ×1  20-day return ÷ (daily volatility × √20), clipped to ±2
+   *   RSI          ±1  mean reversion at extremes (>75 → −1, <25 → +1)
+   *   funding      ±0.5 contrarian: crowded longs → −0.5, crowded shorts → +0.5 (live only)
+   * Desk rule kept: weekly and daily disagreeing → NEUTRAL whatever the score.
+   */
+  const HORIZON = 7;
+  function prepSeries(daily) {
+    const c = daily.map(k => k.c);
+    const lr = c.map((v, i) => (i ? Math.log(v / c[i - 1]) : 0));
+    const vol = new Array(c.length).fill(null);
+    let s = 0, s2 = 0;
+    for (let i = 1; i < c.length; i++) {
+      s += lr[i]; s2 += lr[i] ** 2;
+      if (i > 30) { s -= lr[i - 30]; s2 -= lr[i - 30] ** 2; }
+      if (i >= 30) vol[i] = Math.sqrt(Math.max(s2 / 30 - (s / 30) ** 2, 1e-12));
+    }
+    return { c, w: sma(c, 1400), d: sma(c, 50), r: rsi(c, 14), a: atr(daily, 14), vol };
+  }
+  function scoreAt(P, t, extra = {}) {
+    const c = P.c[t], why = [];
+    const bias = (ma, back) => {
+      if (!has(ma[t]) || !has(ma[t - back])) return null;
+      const sl = (ma[t] - ma[t - back]) / ma[t - back];
+      if (c > ma[t] && sl > -0.002) return 1;
+      if (c < ma[t] && sl < 0.002) return -1;
+      return 0;
+    };
+    const wb = bias(P.w, 28), db = bias(P.d, 5);
+    let score = 0;
+    if (wb !== null) { score += 3 * wb; why.push(wb ? `weekly trend ${wb > 0 ? 'up' : 'down'}` : 'weekly trend flat'); } else why.push('under 200 weeks of history');
+    if (db !== null) { score += 2 * db; why.push(db ? `daily trend ${db > 0 ? 'up' : 'down'}` : 'daily trend flat'); }
+    if (has(extra.h4) && extra.h4) { score += extra.h4; why.push(`4h ${extra.h4 > 0 ? 'higher highs' : 'lower lows'}`); }
+    let mom = null;
+    if (t >= 20 && has(P.vol[t])) {
+      mom = Math.max(-2, Math.min(2, Math.log(c / P.c[t - 20]) / (P.vol[t] * Math.sqrt(20))));
+      score += mom; if (Math.abs(mom) >= 0.75) why.push(`${mom > 0 ? 'strong' : 'weak'} 20-day momentum`);
+    }
+    const rv = P.r[t];
+    if (has(rv) && rv > 75) { score -= 1; why.push(`RSI ${rv.toFixed(0)} overbought`); }
+    if (has(rv) && rv < 25) { score += 1; why.push(`RSI ${rv.toFixed(0)} oversold`); }
+    if (has(extra.funding)) {
+      if (extra.funding > 0.0005) { score -= 0.5; why.push('crowded longs (funding)'); }
+      if (extra.funding < -0.0002) { score += 0.5; why.push('crowded shorts (funding)'); }
+    }
+    const conflict = wb && db && wb !== db;
+    const signal = conflict ? 'NEUTRAL' : score >= 3 ? 'RISE' : score <= -3 ? 'FALL' : 'NEUTRAL';
+    if (conflict) why.push('weekly and daily disagree → no call');
+    const atrPct = has(P.a[t]) ? P.a[t] / c : null;
+    const range = has(P.vol[t]) ? (Math.exp(P.vol[t] * Math.sqrt(HORIZON)) - 1) : null; // 1-sigma 7-day move
+    return { score, signal, why, wb, db, mom, rsi: rv, atrPct, range, price: c };
+  }
+  // Walk forward through history: at each day, score with data up to that day only, compare with the next 7 days.
+  function backtest(P, from = 1450) {
+    const n = P.c.length, out = { RISE: { n: 0, hit: 0, ret: 0 }, FALL: { n: 0, hit: 0, ret: 0 }, base: { n: 0, up: 0 }, start: null };
+    for (let t = Math.max(from, 60); t < n - HORIZON; t++) {
+      const fwd = P.c[t + HORIZON] / P.c[t] - 1;
+      out.base.n++; if (fwd > 0) out.base.up++;
+      const s = scoreAt(P, t);
+      if (s.signal === 'NEUTRAL') continue;
+      if (out.start === null) out.start = t;
+      const b = out[s.signal]; b.n++; b.ret += fwd;
+      if ((s.signal === 'RISE' && fwd > 0) || (s.signal === 'FALL' && fwd < 0)) b.hit++;
+    }
+    const f = b => ({ n: b.n, hitRate: b.n ? b.hit / b.n : null, avgRet: b.n ? b.ret / b.n : null });
+    return { rise: f(out.RISE), fall: f(out.FALL), baseUp: out.base.n ? out.base.up / out.base.n : null, days: out.base.n, horizon: HORIZON };
+  }
+  function predict(daily, extra = {}) {
+    const P = prepSeries(daily);
+    return { ...scoreAt(P, P.c.length - 1, extra), bt: backtest(P, Math.min(1450, Math.max(60, P.c.length - 365))) };
+  }
+
   /* ---------- prompt builders (paste into Claude) ---------- */
   const prompts = {
     cascade: (a, i) => `You are a disciplined technical analyst. Analyze ${a} using a top-down cascading-timeframe method. Do NOT give a recommendation until you have worked through every step.\n\nHere is the data I have:\n- Weekly trend: ${i.weekly?.position ?? NS} its 200-week average (${usd(i.weekly?.ma)}), ${i.weekly?.direction ?? NS}\n- Daily trend: ${i.daily?.position ?? NS} 50-day average (${usd(i.daily?.ma)}), ${i.daily?.direction ?? NS}\n- 4-hour: ${i.h4?.label ?? NS}\n- Current price: ${usd(i.price)}\n- RSI (daily): ${has(i.rsi) ? r2(i.rsi, 1) : NS}\n- Anything else I know: ${i.notes || NS}\n\nWork through this in order:\n1. What is the WEEKLY trend telling me? (this is the boss timeframe)\n2. Does the DAILY agree with the weekly, disagree, or is it neutral?\n3. What does the 4-hour add for timing only?\n4. Where is the nearest support and resistance?\n5. Given steps 1-4, is this a long setup, a short setup, or a no-trade? If the weekly and daily disagree, default to no-trade.\n\nEnd with: direction, one-line thesis, and the single condition that would prove you wrong.`,
   };
 
-  return { sma, rsi, atr, swings, resample, structure, deriveInputs, cascade, positionSize, exitPlan, challenge, portfolio, equity, prompts, fmt: { usd, pct, r2, has } };
+  return { sma, rsi, atr, swings, resample, structure, deriveInputs, cascade, positionSize, exitPlan, challenge, portfolio, equity, prepSeries, scoreAt, backtest, predict, HORIZON, prompts, fmt: { usd, pct, r2, has } };
 });
