@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crypto Trading Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a trading desk's control room — terse, clinical, numbers first.
+   IDEA: the risk screen on a prop-desk monitor: one dominant readout, thin live strips beside it.
+   PICTURE: the live price chart with its 50-day / 200-day lines and the S/R the engine found.
+   COLOUR and TYPE: steel panel, black, white, alarm red; green/red only for price change. Inter Tight + Inter.
+   LAYOUT: readout 40% left, chart + strips right; tabs for the six desk workflows below. */
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#ffffff,#1f2327);--ink:light-dark(#0b0d0f,#eef1f3);--mute:light-dark(#4d5761,#9aa5af);--line:light-dark(#b9c1c8,#2d3338);--red:#e8251a;--up:light-dark(#0b7a3e,#3ccf7c);--dn:light-dark(#c4160d,#ff5a4f);--hl:light-dark(#0b0d0f,#eef1f3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:20px}h2{font-size:clamp(24px,3vw,32px);margin-bottom:12px}h3{font-size:17px;margin:0 0 6px}
+a{color:inherit}
+.band{padding:clamp(16px,3vw,32px) max(4vw,14px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;background:#0b0d0f;color:#eef1f3;padding:12px max(4vw,14px)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#7a838b;margin-right:6px;vertical-align:1px}
+.dot.on{background:#3ccf7c}.dot.err{background:var(--red)}
+.status{font-size:13px;color:#b9c1c8}
+.tape{display:flex;gap:0;overflow-x:auto;background:#0b0d0f;border-top:1px solid #2d3338;scrollbar-width:thin}
+.tape button{flex:none;background:none;border:0;border-right:1px solid #2d3338;color:#eef1f3;font:500 14px Inter,sans-serif;padding:10px 16px;cursor:pointer;min-height:44px;text-align:left}
+.tape button[aria-pressed=true]{background:#2d3338}
+.tape b{font-weight:600;margin-right:8px}.tape .p{font-variant-numeric:tabular-nums}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.tape .up{color:#3ccf7c}.tape .dn{color:#ff5a4f}
+.top{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:18px}
+.readout .sym{font-size:15px;color:var(--mute);font-weight:600}
+.readout .big{font-size:clamp(40px,6vw,64px);font-variant-numeric:tabular-nums;white-space:nowrap;margin:6px 0 4px}
+.verdict{display:inline-block;margin-top:14px;padding:8px 14px;border-radius:4px;font:700 18px "Inter Tight",sans-serif;background:var(--ink);color:var(--panel)}
+.verdict.LONG{background:var(--up);color:#fff}.verdict.SHORT{background:var(--red);color:#fff}
+.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin-top:16px;font-size:14px}
+.kv div span{display:block;color:var(--mute);font-size:13px}
+.kv div b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.fig{position:relative;min-height:300px}.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:3px}
+.strips{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:16px}
+.strip{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--ink);border-radius:4px;padding:10px 12px}
+.strip span{display:block;font-size:13px;color:var(--mute)}.strip b{font:700 20px "Inter Tight",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.strip small{display:block;font-size:13px;color:var(--mute)}
+nav.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:2px solid var(--ink);margin-bottom:16px}
+nav.tabs a{flex:none;text-decoration:none;padding:10px 14px;font-weight:600;font-size:15px;border-radius:4px 4px 0 0;min-height:44px;display:flex;align-items:center}
+nav.tabs a[aria-current=page]{background:var(--ink);color:var(--panel)}
+.pane{display:none}.pane.on{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:16px}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;align-content:start}
+label{font-size:13px;font-weight:600;color:var(--mute);display:flex;flex-direction:column;gap:4px}
+label.full,.full{grid-column:1/-1}
+input,select,textarea{font:16px Inter,sans-serif;padding:9px 10px;border:1px solid var(--line);border-radius:4px;background:light-dark(#fff,#121518);color:var(--ink);min-height:44px;width:100%}
+textarea{min-height:70px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:1px}
+.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:4px;border:2px solid var(--ink);background:var(--ink);color:var(--panel);cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+ol.steps{margin:0;padding:0;list-style:none;counter-reset:s}
+ol.steps li{counter-increment:s;padding:10px 0 10px 40px;border-bottom:1px solid var(--line);position:relative}
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:10px;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--panel);font:700 14px/28px "Inter Tight",sans-serif;text-align:center}
+ol.steps b{display:block}
+.flag{border-left:4px solid var(--red);background:light-dark(#fdecea,#3a1d1b);padding:10px 12px;margin:10px 0;border-radius:0 4px 4px 0;font-size:15px}
+.summary{border:2px solid var(--ink);border-radius:6px;padding:14px;margin-top:14px}
+.summary p{margin:4px 0}
+.muted{color:var(--mute);font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:6px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+td input,td select{min-height:38px;padding:6px;font-size:15px}
+.res{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.res a{display:block;text-decoration:none;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px}
+.res a:hover{border-color:var(--ink)}
+.res a b{display:block;font-family:"Inter Tight",sans-serif;font-size:17px}.res a span{font-size:14px;color:var(--mute)}
+.res .tag{display:inline-block;font-size:13px;color:var(--mute);margin-top:6px}
+.scroll{overflow-x:auto}
+pre{white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,monospace;background:light-dark(#eef1f3,#121518);padding:12px;border-radius:4px;max-height:280px;overflow:auto}
+footer{font-size:13px;color:var(--mute)}
+@media(max-width:860px){.top,.pane.on{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){form{grid-template-columns:minmax(0,1fr)}.kv{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}table{font-size:13px}}
+@media(prefers-reduced-motion:no-preference){.flash{animation:fl .6s}@keyframes fl{from{background:light-dark(#fff3b0,#4a4420)}}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Crypto Trading Desk</h1>
+  <div class="status" id="status"><span class="dot" id="dot"></span><span id="statusText">Connecting to market data…</span></div>
+</header>
+<div class="tape" id="tape" role="toolbar" aria-label="Watchlist"></div>
+
+<main>
+<section class="band"><div class="wrap top">
+  <div class="card readout" aria-live="polite">
+    <div class="sym" id="rSym">BTC / USD</div>
+    <div class="big" id="rPrice">—</div>
+    <div id="rChg" class="muted">24h change —</div>
+    <div class="verdict" id="rVerdict">Analysing…</div>
+    <p id="rThesis" style="margin:10px 0 0"></p>
+    <div class="kv" id="rKv"></div>
+  </div>
+  <div>
+    <div class="card">
+      <div class="fig"><canvas id="chart" aria-label="Daily price chart"></canvas></div><span id="probe" hidden></span>
+      <div class="legend"><span><i style="background:var(--ink)"></i>Daily close</span><span><i style="background:#2f7de1"></i>50-day avg</span><span><i style="background:#c08a00"></i>200-day avg</span><span><i style="background:var(--up)"></i>Support</span><span><i style="background:var(--red)"></i>Resistance</span></div>
+    </div>
+    <div class="strips" id="strips"></div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<nav class="tabs" id="tabs">
+  <a href="#analyze">1 · Timeframe analysis</a><a href="#size">2 · Position size</a><a href="#exit">3 · Exit plan</a><a href="#challenge">4 · Destroy my trade</a><a href="#book">5 · Portfolio review</a><a href="#equity">6 · Equity analyst</a><a href="#resources">Resources</a>
+</nav>
+
+<div class="pane" id="p-analyze">
+  <div class="card"><h3>Cascade inputs</h3><p class="muted">Filled from live candles for the selected coin. Edit anything and press Run.</p>
+  <form id="fA">
+    <label>Asset<input name="asset"></label><label>Price<input name="price" type="number" step="any"></label>
+    <label>Weekly vs 200-wk avg<select name="wpos"><option>above</option><option>below</option><option value="">not supplied</option></select></label>
+    <label>200-wk avg direction<select name="wdir"><option>rising</option><option>flat</option><option>falling</option></select></label>
+    <label>200-wk avg<input name="wma" type="number" step="any"></label>
+    <label>Daily vs 50-day avg<select name="dpos"><option>above</option><option>below</option><option value="">not supplied</option></select></label>
+    <label>50-day direction<select name="ddir"><option>rising</option><option>flat</option><option>falling</option></select></label>
+    <label>50-day avg<input name="dma" type="number" step="any"></label>
+    <label class="full">4-hour structure<select name="h4"><option value="1">higher highs and higher lows (uptrend)</option><option value="-1">lower highs and lower lows (downtrend)</option><option value="0">mixed / ranging</option></select></label>
+    <label>RSI (daily)<input name="rsi" type="number" step="any"></label><label>ATR (daily)<input name="atr" type="number" step="any"></label>
+    <label>Support<input name="sup" type="number" step="any"></label><label>Resistance<input name="res" type="number" step="any"></label>
+    <label class="full">Anything else (news, funding, levels)<textarea name="notes"></textarea></label>
+    <div class="row full"><button class="btn">Run analysis</button><button type="button" class="btn ghost" data-copy="cascade">Copy prompt for Claude</button></div>
+  </form></div>
+  <div class="card" id="oA"></div>
+</div>
+
+<div class="pane" id="p-size">
+  <div class="card"><h3>Risk manager</h3>
+  <form id="fS">
+    <label>Account size ($)<input name="account" type="number" step="any" value="10000"></label>
+    <label>Max risk per trade (%)<input name="risk" type="number" step="0.1" min="0.1" max="2" value="1"></label>
+    <label>Entry ($)<input name="entry" type="number" step="any"></label><label>Stop-loss ($)<input name="stop" type="number" step="any"></label>
+    <label class="full">Asset<input name="asset"></label>
+    <div class="row full"><button class="btn">Calculate</button><button type="button" class="btn ghost" data-copy="size">Copy prompt for Claude</button></div>
+  </form><p class="muted">Tip: build the exit plan first — its stop flows in here.</p></div>
+  <div class="card" id="oS"></div>
+</div>
+
+<div class="pane" id="p-exit">
+  <div class="card"><h3>Exit plan before entry</h3>
+  <form id="fE">
+    <label>Side<select name="side"><option>long</option><option>short</option></select></label><label>Asset<input name="asset"></label>
+    <label>Entry ($)<input name="entry" type="number" step="any"></label><label>Swing low / high ($)<input name="swing" type="number" step="any"></label>
+    <label>ATR (daily)<input name="atr" type="number" step="any"></label><label>Buffer (× ATR)<input name="buf" type="number" step="0.1" value="0.5"></label>
+    <label>Resistance above ($)<input name="res" type="number" step="any"></label><label>Support below ($)<input name="sup" type="number" step="any"></label>
+    <div class="row full"><button class="btn">Build plan</button><button type="button" class="btn ghost" data-copy="exit">Copy prompt for Claude</button><button type="button" class="btn ghost" id="toSize">Size this trade →</button></div>
+  </form></div>
+  <div class="card" id="oE"></div>
+</div>
+
+<div class="pane" id="p-challenge">
+  <div class="card"><h3>Destroy my trade</h3>
+  <form id="fC">
+    <label>Side<select name="side"><option>long</option><option>short</option></select></label><label>Asset<input name="asset"></label>
+    <label class="full">Entry ($)<input name="entry" type="number" step="any"></label>
+    <label class="full">My thesis<textarea name="thesis" placeholder="Why this trade, in a full sentence"></textarea></label>
+    <div class="row full"><button class="btn">Attack it</button><button type="button" class="btn ghost" data-copy="challenge">Copy prompt for Claude</button></div>
+  </form><p class="muted">Uses the live trend, RSI, funding rate, Fear &amp; Greed and BTC correlation as ammunition.</p></div>
+  <div class="card" id="oC"></div>
+</div>
+
+<div class="pane" id="p-book">
+  <div class="card full" style="grid-column:1/-1">
+    <h3>My positions</h3><p class="muted">Saved in this browser. Current prices update live for crypto; correlations use 90 days of daily returns vs BTC.</p>
+    <div class="scroll"><table id="bookT"><thead><tr><th>Asset</th><th>Side</th><th>Size % of acct</th><th>Entry</th><th>Current</th><th>Stop</th><th>P&amp;L</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div class="row" style="margin-top:10px"><button class="btn ghost" id="addPos">Add position</button><label style="flex-direction:row;align-items:center;gap:8px">Cash %<input id="cash" type="number" step="any" style="width:100px"></label><button class="btn" id="runBook">Review my book</button><button type="button" class="btn ghost" data-copy="book">Copy prompt for Claude</button></div>
+  </div>
+  <div class="card" id="oB" style="grid-column:1/-1"></div>
+</div>
+
+<div class="pane" id="p-equity">
+  <div class="card"><h3>Equity analyst</h3><p class="muted">Stocks have no free live feed here — enter the data. Blank fields are reported as “not supplied”.</p>
+  <form id="fQ">
+    <label>Ticker<input name="ticker"></label><label>Holding period (trading days)<input name="hold" type="number" value="15"></label>
+    <label>Price ($)<input name="price" type="number" step="any"></label><label>Date<input name="date" type="date"></label>
+    <label>Next earnings date<input name="edate" type="date"></label><label>Trading days to earnings<input name="edays" type="number"></label>
+    <label class="full">Last three earnings-day moves (%)<input name="moves" placeholder="e.g. 6.2, -4.1, 3.5"></label>
+    <label class="full">Latest results and guidance<textarea name="guide"></textarea></label>
+    <label>50-day avg ($)<input name="ma50" type="number" step="any"></label><label>200-day avg ($)<input name="ma200" type="number" step="any"></label>
+    <label>1-month return %<input name="r1" type="number" step="any"></label><label>SPY 1-month %<input name="s1" type="number" step="any"></label>
+    <label>3-month return %<input name="r3" type="number" step="any"></label><label>SPY 3-month %<input name="s3" type="number" step="any"></label>
+    <label>ATR ($)<input name="atr" type="number" step="any"></label><label>Max loss (% of account)<input name="maxloss" type="number" step="any" value="1"></label>
+    <div class="row full"><button class="btn">Analyse</button><button type="button" class="btn ghost" data-copy="equity">Copy prompt for Claude</button></div>
+  </form></div>
+  <div class="card" id="oQ"></div>
+</div>
+
+<div class="pane" id="p-resources">
+  <div style="grid-column:1/-1">
+    <h2>Where the desk gets its information</h2>
+    <p class="muted">Free resources worth a daily look, grouped by the question they answer. Links open outside this page.</p>
+    <div id="resList"></div>
+  </div>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <details class="card"><summary><b>Settings &amp; data sources</b></summary>
+    <form id="fSet" style="margin-top:12px">
+      <label class="full">Watchlist (base symbols, comma separated)<input name="watch"></label>
+      <div class="row full"><button class="btn">Save watchlist</button></div>
+    </form>
+    <p class="muted">Live data: Binance public market data (prices, candles, WebSocket stream) with Coinbase Exchange as the fallback; Binance and OKX perpetual futures for funding and open interest; CoinGecko for total market cap and BTC dominance; Alternative.me for the Fear &amp; Greed index; DefiLlama for DeFi TVL. No API keys, nothing sent anywhere but those public endpoints.</p>
+    <p class="muted">This is a decision aid, not financial advice. The rules decide nothing for you — they force you to show your work before you risk money.</p>
+  </details>
+  <footer class="wrap" style="margin-top:12px" id="foot"></footer>
+</div></section>
+</main>
+
+<script src="core.js"></script>
+<script>
+{
+const D = window.Desk, { usd, pct, r2, has } = D.fmt;
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = { get(k, d) { try { const v = localStorage.getItem('desk.' + k); return v ? JSON.parse(v) : d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('desk.' + k, JSON.stringify(v)); } catch {} } };
+const num = v => (v === '' || v === null || v === undefined || isNaN(+v)) ? null : +v;
+
+let watch = store.get('watch', ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'DOGE', 'ADA', 'LINK', 'AVAX', 'SUI']);
+let sel = store.get('sel', 'BTC');
+const live = {}; // sym -> {price, chg}
+let ctx = { sym: sel, candles: null, inp: null, casc: null, funding: null, oi: null, fng: null, btcCorr: null };
+let source = 'binance';
+
+/* ---------- status ---------- */
+function status(state, text) { $('#dot').className = 'dot ' + state; $('#statusText').textContent = text; }
+
+/* ---------- data layer ---------- */
+async function j(url, ms = 9000) {
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
+  try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw new Error(r.status + ' ' + url); return await r.json(); } finally { clearTimeout(t); }
+}
+const BN = 'https://data-api.binance.vision/api/v3';
+const CB = 'https://api.exchange.coinbase.com/products';
+const mapBn = a => a.map(k => ({ t: k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] }));
+async function coinbase(sym, gran, pages) {
+  let end = Math.floor(Date.now() / 1000), out = [];
+  for (let p = 0; p < pages; p++) {
+    const start = end - gran * 300;
+    const a = await j(`${CB}/${sym}-USD/candles?granularity=${gran}&start=${new Date(start * 1000).toISOString()}&end=${new Date(end * 1000).toISOString()}`);
+    if (!a.length) break;
+    out = a.map(k => ({ t: k[0] * 1000, l: k[1], h: k[2], o: k[3], c: k[4], v: k[5] })).reverse().concat(out);
+    end = start;
+  }
+  return out;
+}
+async function candles(sym) {
+  try {
+    const [w, d, h] = await Promise.all(['1w', '1d', '4h'].map((iv, i) => j(`${BN}/klines?symbol=${sym}USDT&interval=${iv}&limit=${[1000, 400, 200][i]}`)));
+    source = 'Binance';
+    return { weekly: mapBn(w), daily: mapBn(d), h4: mapBn(h) };
+  } catch (e) {
+    const daily = await coinbase(sym, 86400, 6); // ~1800 days -> ~257 weeks
+    const h1 = await coinbase(sym, 3600, 3);
+    source = 'Coinbase';
+    return { weekly: D.resample(daily, 7), daily: daily.slice(-400), h4: D.resample(h1, 4) };
+  }
+}
+async function closes90(sym) {
+  try { return mapBn(await j(`${BN}/klines?symbol=${sym}USDT&interval=1d&limit=91`)).map(k => k.c); }
+  catch { return (await coinbase(sym, 86400, 1)).slice(-91).map(k => k.c); }
+}
+function corr(a, b) {
+  const n = Math.min(a.length, b.length); if (n < 20) return null;
+  const ra = [], rb = [];
+  for (let i = a.length - n + 1, k = b.length - n + 1; i < a.length; i++, k++) { ra.push(Math.log(a[i] / a[i - 1])); rb.push(Math.log(b[k] / b[k - 1])); }
+  const m = x => x.reduce((s, v) => s + v, 0) / x.length, ma = m(ra), mb = m(rb);
+  let sab = 0, saa = 0, sbb = 0;
+  for (let i = 0; i < ra.length; i++) { sab += (ra[i] - ma) * (rb[i] - mb); saa += (ra[i] - ma) ** 2; sbb += (rb[i] - mb) ** 2; }
+  return sab / Math.sqrt(saa * sbb);
+}
+async function derivs(sym) {
+  try {
+    const [p, o] = await Promise.all([j(`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${sym}USDT`), j(`https://fapi.binance.com/fapi/v1/openInterest?symbol=${sym}USDT`)]);
+    return { funding: +p.lastFundingRate, oi: +o.openInterest * +p.markPrice, src: 'Binance perp' };
+  } catch {
+    try {
+      const [f, o] = await Promise.all([j(`https://www.okx.com/api/v5/public/funding-rate?instId=${sym}-USDT-SWAP`), j(`https://www.okx.com/api/v5/public/open-interest?instType=SWAP&instId=${sym}-USDT-SWAP`)]);
+      return { funding: +f.data[0].fundingRate, oi: +o.data[0].oiUsd, src: 'OKX perp' };
+    } catch { return { funding: null, oi: null, src: null }; }
+  }
+}
+
+/* ---------- live tape ---------- */
+function renderTape() {
+  $('#tape').innerHTML = watch.map(s => {
+    const l = live[s] || {};
+    return `<button data-s="${esc(s)}" aria-pressed="${s === sel}"><b>${esc(s)}</b><span class="p">${l.price ? usd(l.price) : '—'}</span> <span class="${(l.chg ?? 0) >= 0 ? 'up' : 'dn'}">${has(l.chg) ? (l.chg >= 0 ? '+' : '') + l.chg.toFixed(2) + '%' : ''}</span></button>`;
+  }).join('');
+}
+$('#tape').addEventListener('click', e => { const b = e.target.closest('button'); if (b) select(b.dataset.s); });
+let ws, pollTimer;
+function startStream() {
+  try { ws && ws.close(); } catch {}
+  clearInterval(pollTimer);
+  const streams = watch.map(s => s.toLowerCase() + 'usdt@miniTicker').join('/');
+  try {
+    ws = new WebSocket(`wss://data-stream.binance.vision/stream?streams=${streams}`);
+    ws.onopen = () => status('on', `Live · streaming ${watch.length} markets`);
+    ws.onmessage = ev => {
+      const d = JSON.parse(ev.data).data; if (!d) return;
+      const s = d.s.replace(/USDT$/, ''), price = +d.c, open = +d.o;
+      live[s] = { price, chg: (price - open) / open * 100 };
+      throttleTape();
+    };
+    ws.onerror = ws.onclose = () => { if (!pollTimer) { status('', 'Stream unavailable · polling every 15s'); poll(); pollTimer = setInterval(poll, 15000); } };
+  } catch { poll(); pollTimer = setInterval(poll, 15000); }
+}
+let tapeQueued = false;
+function throttleTape() { if (tapeQueued) return; tapeQueued = true; setTimeout(() => { tapeQueued = false; renderTape(); renderReadout(); }, 1000); }
+async function poll() {
+  try {
+    const a = await j(`${BN}/ticker/24hr?symbols=${encodeURIComponent(JSON.stringify(watch.map(s => s + 'USDT')))}`);
+    a.forEach(t => live[t.symbol.replace(/USDT$/, '')] = { price: +t.lastPrice, chg: +t.priceChangePercent });
+    status('on', 'Live · polling Binance every 15s');
+  } catch {
+    await Promise.all(watch.map(async s => {
+      try { const t = await j(`${CB}/${s}-USD/stats`); live[s] = { price: +t.last, chg: (t.last - t.open) / t.open * 100 }; } catch {}
+    }));
+    status(Object.keys(live).length ? 'on' : 'err', Object.keys(live).length ? 'Live · polling Coinbase every 15s' : 'Live feeds unreachable here (the Claude viewer blocks them) — open the hosted copy for live data, or enter values by hand');
+  }
+  renderTape(); renderReadout();
+}
+
+/* ---------- market strips ---------- */
+async function marketStrips() {
+  const set = (id, val, sub) => { const el = $('#' + id); if (el) { el.querySelector('b').textContent = val; el.querySelector('small').textContent = sub || ''; } };
+  if (!$('#sF')) $('#strips').innerHTML = [['sF', 'Funding (8h)'], ['sO', 'Open interest'], ['sG', 'Fear & Greed'], ['sD', 'BTC dominance'], ['sM', 'Total market cap'], ['sT', 'DeFi TVL']].map(([id, l]) => `<div class="strip" id="${id}"><span>${l}</span><b>—</b><small></small></div>`).join('');
+  j('https://api.alternative.me/fng/?limit=8').then(r => { const v = +r.data[0].value; ctx.fng = v; set('sG', v + ' / 100', r.data[0].value_classification + ' · week ago ' + r.data[7].value); }).catch(() => set('sG', 'n/a', 'unreachable'));
+  j('https://api.coingecko.com/api/v3/global').then(r => { const d = r.data; set('sD', d.market_cap_percentage.btc.toFixed(1) + '%', 'ETH ' + d.market_cap_percentage.eth.toFixed(1) + '%'); set('sM', '$' + (d.total_market_cap.usd / 1e12).toFixed(2) + 'T', (d.market_cap_change_percentage_24h_usd >= 0 ? '+' : '') + d.market_cap_change_percentage_24h_usd.toFixed(2) + '% 24h'); }).catch(() => { set('sD', 'n/a', 'unreachable'); set('sM', 'n/a', 'unreachable'); });
+  j('https://api.llama.fi/v2/historicalChainTvl').then(r => { const a = r.slice(-8); const v = a[a.length - 1].tvl, w = a[0].tvl; set('sT', '$' + (v / 1e9).toFixed(1) + 'B', ((v - w) / w * 100).toFixed(1) + '% 7d'); }).catch(() => set('sT', 'n/a', 'unreachable'));
+}
+async function derivStrips() {
+  const d = await derivs(ctx.sym); ctx.funding = d.funding; ctx.oi = d.oi;
+  const F = $('#sF'), O = $('#sO'); if (!F) return;
+  F.querySelector('b').textContent = has(d.funding) ? (d.funding * 100).toFixed(4) + '%' : 'n/a';
+  F.querySelector('small').textContent = has(d.funding) ? `${ctx.sym} · ${d.src} · ${d.funding > 0.0003 ? 'longs crowded' : d.funding < -0.0001 ? 'shorts crowded' : 'neutral'}` : 'unreachable';
+  O.querySelector('b').textContent = has(d.oi) ? '$' + (d.oi / 1e9).toFixed(2) + 'B' : 'n/a';
+  O.querySelector('small').textContent = has(d.oi) ? ctx.sym + ' · ' + d.src : 'unreachable';
+}
+
+/* ---------- selection & analysis ---------- */
+async function select(s) {
+  sel = s; store.set('sel', s); ctx = { ...ctx, sym: s, candles: null, inp: null, casc: null };
+  renderTape(); $('#rSym').textContent = s + ' / USD'; $('#rVerdict').textContent = 'Loading candles…'; $('#rVerdict').className = 'verdict';
+  derivStrips();
+  try {
+    ctx.candles = await candles(s);
+    ctx.inp = D.deriveInputs(ctx.candles, live[s]?.price);
+    ctx.casc = D.cascade(ctx.inp);
+    fillForms(); runA(); drawChart(); renderReadout();
+    const [a, b] = await Promise.all([closes90(s), s === 'BTC' ? null : closes90('BTC')]);
+    ctx.btcCorr = s === 'BTC' ? 1 : corr(a, b); renderReadout();
+  } catch (e) {
+    $('#rVerdict').textContent = 'No candle data'; $('#rThesis').textContent = 'Market data for ' + s + ' could not be reached. Every tool below still works with values you enter.';
+  }
+}
+function renderReadout() {
+  const l = live[ctx.sym] || {}, i = ctx.inp, c = ctx.casc;
+  const price = l.price ?? i?.price;
+  $('#rPrice').textContent = price ? usd(price) : '—';
+  $('#rChg').innerHTML = has(l.chg) ? `<span class="${l.chg >= 0 ? 'up' : 'dn'}">${l.chg >= 0 ? '+' : ''}${l.chg.toFixed(2)}%</span> in 24h · candles from ${esc(source)}` : '24h change —';
+  if (c) { $('#rVerdict').textContent = c.direction; $('#rVerdict').className = 'verdict ' + c.direction; $('#rThesis').textContent = c.thesis; }
+  if (i) $('#rKv').innerHTML = [
+    ['Weekly (200-wk avg)', i.weekly.position ? `${i.weekly.position} · ${i.weekly.direction}` : 'not supplied'],
+    ['Daily (50-day avg)', i.daily.position ? `${i.daily.position} · ${i.daily.direction}` : 'not supplied'],
+    ['4-hour', i.h4.bias === 1 ? 'HH / HL' : i.h4.bias === -1 ? 'LH / LL' : 'mixed'],
+    ['RSI (daily)', has(i.rsi) ? i.rsi.toFixed(1) : '—'],
+    ['Support', usd(i.support)], ['Resistance', usd(i.resistance)],
+    ['ATR (daily)', has(i.atr) ? usd(i.atr) + ' · ' + pct(i.atr / i.price, 1) : '—'],
+    ['Correlation to BTC', has(ctx.btcCorr) ? ctx.btcCorr.toFixed(2) : '—'],
+  ].map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('');
+}
+
+/* ---------- chart ---------- */
+const cv = $('#chart');
+function drawChart() {
+  const d = ctx.candles?.daily; if (!d || !d.length) return;
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = window.devicePixelRatio || 1;
+  cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, W, H);
+  const probe = $('#probe'), col = v => { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; };
+  const ink = col('--ink'), mute = col('--mute'), lineC = col('--line'), upC = col('--up');
+  const n = Math.min(365, d.length), cl = d.map(k => k.c), s50 = D.sma(cl, 50), s200 = D.sma(cl, 200);
+  const sl = a => a.slice(-n), C = sl(cl), A = sl(s50), B = sl(s200);
+  const lv = [ctx.inp?.support, ctx.inp?.resistance].filter(has);
+  const all = C.concat(A.filter(has), B.filter(has), lv);
+  let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo) * 0.06; lo -= pad; hi += pad;
+  const L = 8, R = W < 520 ? 8 : 74, T = 10, Bm = 24;
+  const x = i => L + i / (n - 1) * (W - L - R), y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - Bm);
+  g.font = '12px Inter, sans-serif'; g.fillStyle = mute; g.strokeStyle = lineC; g.lineWidth = 1;
+  if (W >= 520) for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4; g.beginPath(); g.moveTo(L, y(v)); g.lineTo(W - R, y(v)); g.stroke(); g.fillText(usd(v), W - R + 6, y(v) + 4); }
+  [0, Math.floor(n / 2), n - 1].forEach(i => { const t = new Date(sl(d)[i].t); const lab = t.toLocaleDateString(undefined, { month: 'short', year: '2-digit' }); g.fillText(lab, Math.min(x(i), W - R - 44), H - 6); });
+  const line = (arr, col, w) => { g.beginPath(); g.strokeStyle = col; g.lineWidth = w; let st = false; arr.forEach((v, i) => { if (!has(v)) return; st ? g.lineTo(x(i), y(v)) : g.moveTo(x(i), y(v)); st = true; }); g.stroke(); };
+  line(B, '#c08a00', 1.5); line(A, '#2f7de1', 1.5); line(C, ink, 2);
+  [[ctx.inp?.support, upC], [ctx.inp?.resistance, '#e8251a']].forEach(([v, col]) => { if (!has(v)) return; g.setLineDash([5, 4]); g.strokeStyle = col; g.lineWidth = 1.5; g.beginPath(); g.moveTo(L, y(v)); g.lineTo(W - R, y(v)); g.stroke(); g.setLineDash([]); });
+}
+const chartRO = new ResizeObserver(drawChart); chartRO.observe(cv);
+
+/* ---------- forms ---------- */
+const F = id => $(id).elements;
+function setVals(form, obj) { for (const [k, v] of Object.entries(obj)) if (form[k] !== undefined && has(v)) form[k].value = typeof v === 'number' ? +v.toPrecision(8) : v; }
+function fillForms() {
+  const i = ctx.inp; if (!i) return;
+  setVals(F('#fA'), { asset: ctx.sym, price: i.price, wpos: i.weekly.position ?? '', wdir: i.weekly.direction, wma: i.weekly.ma, dpos: i.daily.position ?? '', ddir: i.daily.direction, dma: i.daily.ma, h4: String(i.h4.bias), rsi: i.rsi, atr: i.atr, sup: i.support, res: i.resistance,
+    notes: [has(ctx.funding) ? `Funding ${(ctx.funding * 100).toFixed(4)}%/8h` : '', has(ctx.fng) ? `Fear & Greed ${ctx.fng}` : ''].filter(Boolean).join('; ') });
+  const side = ctx.casc.direction === 'SHORT' ? 'short' : 'long';
+  setVals(F('#fE'), { side, asset: ctx.sym, entry: i.price, swing: side === 'long' ? (i.stopLow ?? i.support) : (i.stopHigh ?? i.resistance), atr: i.atr, res: i.resistance, sup: i.support });
+  setVals(F('#fS'), { asset: ctx.sym, entry: i.price });
+  setVals(F('#fC'), { side, asset: ctx.sym, entry: i.price });
+}
+const stepsHTML = steps => `<ol class="steps">${steps.map(s => `<li><b>${esc(s.title)}</b>${esc(s.text)}</li>`).join('')}</ol>`;
+const flagsHTML = f => (f || []).map(x => `<div class="flag">${esc(x)}</div>`).join('');
+
+function readA() {
+  const f = F('#fA'), h = +f.h4.value;
+  return { asset: f.asset.value || ctx.sym, price: num(f.price.value), rsi: num(f.rsi.value), atr: num(f.atr.value), support: num(f.sup.value), resistance: num(f.res.value), notes: f.notes.value,
+    weekly: { position: f.wpos.value || null, direction: f.wdir.value, ma: num(f.wma.value), maLen: 200 }, daily: { position: f.dpos.value || null, direction: f.ddir.value, ma: num(f.dma.value) },
+    h4: { bias: h, label: f.h4.selectedOptions[0].text } };
+}
+function runA() {
+  const inp = readA(), r = D.cascade(inp);
+  $('#oA').innerHTML = `<h3>${esc(inp.asset)} · top-down read</h3>${stepsHTML(r.steps)}<div class="summary"><p><b>Direction:</b> ${r.direction}</p><p><b>Thesis:</b> ${esc(r.thesis)}</p><p><b>Proves me wrong:</b> ${esc(r.wrong)}</p></div>`;
+  return r;
+}
+function runS() {
+  const f = F('#fS'); const r = D.positionSize({ account: num(f.account.value), riskPct: num(f.risk.value), entry: num(f.entry.value), stop: num(f.stop.value), asset: f.asset.value });
+  store.set('acct', { account: f.account.value, risk: f.risk.value });
+  $('#oS').innerHTML = `<h3>Position size · ${esc(r.verdict)}</h3>${stepsHTML(r.steps)}${flagsHTML(r.flags.filter(x => x !== r.steps[r.steps.length - 1].text))}` + (r.units ? `<div class="summary"><p><b>Buy/sell:</b> ${r2(r.units, 6)} ${esc(f.asset.value)} (${usd(r.notional)}, ${r2(r.notionalPct)}% of account)</p><p><b>Max loss at stop:</b> ${usd(r.actualRisk)}</p></div>` : '');
+}
+function runE() {
+  const f = F('#fE'); const r = D.exitPlan({ side: f.side.value, entry: num(f.entry.value), swing: num(f.swing.value), atr: num(f.atr.value), resistance: num(f.res.value), support: num(f.sup.value), bufferAtr: num(f.buf.value) ?? 0.5 });
+  $('#oE').innerHTML = `<h3>${esc(f.side.value)} ${esc(f.asset.value)} · exit plan</h3>${flagsHTML(r.flags)}${stepsHTML(r.steps)}` + (r.stop ? `<div class="summary"><p><b>Stop</b> ${usd(r.stop)} · <b>TP1</b> ${usd(r.tp1)} · <b>R:R</b> ${r2(r.rr)}</p></div>` : '');
+  return r;
+}
+function runC() {
+  const f = F('#fC');
+  const r = D.challenge({ side: f.side.value, entry: num(f.entry.value), thesis: f.thesis.value, asset: f.asset.value, cascadeResult: f.asset.value.toUpperCase() === ctx.sym ? ctx.casc : null,
+    rsi: ctx.inp?.rsi, funding: ctx.funding, fearGreed: ctx.fng, resistance: ctx.inp?.resistance, support: ctx.inp?.support, atr: ctx.inp?.atr, btcCorr: ctx.btcCorr });
+  $('#oC').innerHTML = `<h3>The case against</h3><ol class="steps">
+    <li><b>Three strongest arguments against</b>${r.top3.map(t => '• ' + esc(t)).join('<br>')}</li>
+    <li><b>Most likely way you lose money this week</b>${esc(r.likelyLoss)}</li>
+    <li><b>What you are probably ignoring</b>${esc(r.ignoring)}</li>
+    <li><b>What the other side sees</b>${esc(r.other)}</li>
+    <li><b>Conviction: ${r.conviction} / 10</b>${esc(r.verdict)}</li></ol>
+    <p class="muted">The rules engine only knows the numbers. Copy the prompt to have Claude attack the reasoning in your thesis too.</p>`;
+}
+
+/* ---------- book ---------- */
+let book = store.get('book', [{ asset: 'BTC', side: 'long', sizePct: 20, entry: '', stop: '' }]);
+function renderBook() {
+  $('#bookT tbody').innerHTML = book.map((p, i) => {
+    const cur = live[p.asset]?.price ?? p.current;
+    const pl = has(num(p.entry)) && has(cur) ? (p.side === 'short' ? p.entry - cur : cur - p.entry) / p.entry * 100 : null;
+    return `<tr data-i="${i}"><td><input data-k="asset" value="${esc(p.asset)}" aria-label="Asset"></td><td><select data-k="side" aria-label="Side"><option ${p.side === 'long' ? 'selected' : ''}>long</option><option ${p.side === 'short' ? 'selected' : ''}>short</option></select></td>
+    <td><input data-k="sizePct" type="number" step="any" value="${esc(p.sizePct)}" aria-label="Size %"></td><td><input data-k="entry" type="number" step="any" value="${esc(p.entry)}" aria-label="Entry"></td>
+    <td><input data-k="current" type="number" step="any" value="${esc(has(cur) ? +(+cur).toPrecision(8) : '')}" aria-label="Current"></td><td><input data-k="stop" type="number" step="any" value="${esc(p.stop ?? '')}" aria-label="Stop"></td>
+    <td class="${(pl ?? 0) >= 0 ? 'up' : 'dn'}" style="white-space:nowrap">${has(pl) ? pl.toFixed(1) + '%' : '—'}</td><td><button class="btn ghost" data-del="${i}" aria-label="Remove">✕</button></td></tr>`;
+  }).join('');
+  $('#cash').value = store.get('cash', '');
+}
+$('#bookT').addEventListener('change', e => { const tr = e.target.closest('tr'), k = e.target.dataset.k; if (!tr || !k) return; const p = book[+tr.dataset.i]; p[k] = k === 'asset' ? e.target.value.toUpperCase().trim() : k === 'side' ? e.target.value : e.target.value; store.set('book', book); });
+$('#bookT').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (b) { book.splice(+b.dataset.del, 1); store.set('book', book); renderBook(); } });
+$('#addPos').onclick = () => { book.push({ asset: '', side: 'long', sizePct: 5, entry: '', stop: '' }); store.set('book', book); renderBook(); };
+$('#cash').onchange = e => store.set('cash', e.target.value);
+async function runBook() {
+  $('#oB').innerHTML = '<p class="muted">Measuring correlations…</p>';
+  const assets = [...new Set(book.map(p => p.asset).filter(Boolean))];
+  const cl = {}; await Promise.all(assets.concat('BTC').map(async a => { try { cl[a] = await closes90(a); } catch {} }));
+  const cmap = {}, atrP = {};
+  assets.forEach(a => { if (cl[a] && cl.BTC) cmap[a] = a === 'BTC' ? 1 : corr(cl[a], cl.BTC); if (cl[a]) { const r = cl[a].slice(-15); atrP[a] = r.slice(1).reduce((s, v, i) => s + Math.abs(v - r[i]) / r[i], 0) / 14 * 100; } });
+  const ps = book.filter(p => p.asset).map(p => ({ asset: p.asset, side: p.side, sizePct: +p.sizePct || 0, entry: num(p.entry), current: live[p.asset]?.price ?? num(p.current), stop: num(p.stop), atrPct: atrP[p.asset], kind: cl[p.asset] ? 'crypto' : 'equity' }));
+  Object.keys(cmap).forEach(k => cmap[k] === null && delete cmap[k]);
+  const r = D.portfolio(ps, num($('#cash').value), cmap);
+  $('#oB').innerHTML = `<h3>Book review</h3>${stepsHTML(r.steps)}<p class="muted">Nothing here tells you to buy. Correlation uses 90 days of daily log returns; assets with no crypto data are treated as non-crypto.</p>`;
+}
+$('#runBook').onclick = runBook;
+
+/* ---------- equity ---------- */
+function readQ() {
+  const f = F('#fQ');
+  let edays = num(f.edays.value);
+  if (!has(edays) && f.edate.value) { const ms = new Date(f.edate.value + 'T12:00') - new Date(); edays = Math.max(0, Math.round(ms / 864e5 * 5 / 7)); }
+  return { ticker: f.ticker.value.toUpperCase(), price: num(f.price.value), date: f.date.value, edate: f.edate.value, earningsDays: edays, holdingDays: num(f.hold.value), earnMoves: f.moves.value.split(/[,\s]+/).map(num).filter(has), guidance: f.guide.value.trim(),
+    ma50: num(f.ma50.value), ma200: num(f.ma200.value), ret1m: num(f.r1.value), spy1m: num(f.s1.value), ret3m: num(f.r3.value), spy3m: num(f.s3.value), atr: num(f.atr.value), maxLossPct: num(f.maxloss.value) };
+}
+function runQ() {
+  const q = readQ(), r = D.equity(q);
+  $('#oQ').innerHTML = `<h3>${esc(q.ticker || 'Ticker')} · equity read</h3>${stepsHTML(r.steps)}<div class="summary"><p><b>Direction:</b> ${r.direction}</p><p><b>Thesis:</b> ${esc(r.thesis)}</p><p><b>Invalidation:</b> ${usd(r.invalidation)}${has(r.positionPct) ? ` · max position ${r2(r.positionPct, 1)}% of account` : ''}</p><p><b>Rests on:</b> ${esc(r.fact)}</p></div>`;
+}
+
+/* ---------- prompts for Claude ---------- */
+const NS = 'not supplied', v = x => (x === '' || x === null || x === undefined) ? NS : x;
+const T = {
+  cascade() { const i = readA(); return D.prompts.cascade(i.asset, i); },
+  size() { const f = F('#fS'); return `Act as a risk manager. I will give you my account and a trade idea. Compute the position size step by step and show the math.\n\nInputs:\n- Account size: $${v(f.account.value)}\n- Max risk per trade: ${v(f.risk.value)}% of account\n- Entry price: $${v(f.entry.value)}\n- Stop-loss price: $${v(f.stop.value)}\n- Asset: ${v(f.asset.value)}\n\nCalculate, showing each step:\n1. Dollar risk allowed = account x risk%\n2. Risk per unit = |entry - stop|\n3. Position size in units = dollar risk / risk per unit\n4. Position size in dollars = units x entry\n5. What % of my account is that position notional?\n\nThen sanity-check: if the position notional is over 25% of my account, flag it and reduce the size or reject the trade. Never move the stop closer merely to permit a larger position.`; },
+  exit() { const f = F('#fE'); return `I am about to enter a ${f.side.value} on ${v(f.asset.value)} at $${v(f.entry.value)}. Build me a complete exit plan BEFORE I enter. Be specific with price levels — no vague advice.\n\nContext:\n- Recent swing ${f.side.value === 'long' ? 'low' : 'high'}: $${v(f.swing.value)}\n- Average daily range or ATR: ${v(f.atr.value)}\n- Nearest resistance above: $${v(f.res.value)}; nearest support below: $${v(f.sup.value)}\n\nGive me:\n1. Initial stop-loss price, and WHY it sits there (structure or volatility based, not a round number).\n2. A first take-profit level and what % of the position to close.\n3. A plan for the remainder: trail behind which level?\n4. The invalidation: what single event means 'close now, the thesis is dead'?\n\nRule: the stop must be beyond a level that, if hit, genuinely breaks the trade idea — not just a fixed 2% below entry.`; },
+  challenge() { const f = F('#fC'); return `I am planning to go ${f.side.value} ${v(f.asset.value)} at $${v(f.entry.value)} because ${v(f.thesis.value)}. Do NOT agree with me. Your job is to destroy this trade.\n\nMarket context: daily RSI ${has(ctx.inp?.rsi) ? ctx.inp.rsi.toFixed(1) : NS}; funding ${has(ctx.funding) ? (ctx.funding * 100).toFixed(4) + '%/8h' : NS}; Fear & Greed ${v(ctx.fng)}; correlation to BTC ${has(ctx.btcCorr) ? ctx.btcCorr.toFixed(2) : NS}.\n\n1. Give me the three strongest arguments AGAINST this position.\n2. What is the most likely way I lose money here in the next week?\n3. What am I probably ignoring because I want this trade to work?\n4. If a sharp trader took the OTHER side of this, what would they be seeing that I'm not?\n5. After all that: is my original thesis still standing, or did it just get weaker? Rate my conviction 1-10 with reasons.\n\nBe blunt. I'd rather lose the argument than lose the money.`; },
+  book() { const rows = book.filter(p => p.asset).map(p => { const cur = live[p.asset]?.price ?? num(p.current); const pl = has(num(p.entry)) && has(cur) ? ((p.side === 'short' ? p.entry - cur : cur - p.entry) / p.entry * 100).toFixed(1) + '%' : NS; return `- ${p.asset}, ${p.side}, ${v(p.sizePct)}% of account, entry ${v(p.entry)}, current ${has(cur) ? cur : NS}, unrealized P&L ${pl}${p.stop ? ', stop ' + p.stop : ''}`; }).join('\n');
+    return `Act as a portfolio risk reviewer. Here are my current positions:\n\n${rows || NS}\n\nCash available: ${v($('#cash').value)}%\n\nReview my book and tell me:\n1. Total exposure: how much of my account is actually at risk?\n2. Am I secretly concentrated? (e.g. five 'different' coins that all move with BTC = one big BTC bet.)\n3. Which position is my biggest single risk, and why?\n4. Am I over-trading — too many positions to manage well?\n5. One concrete change that would most improve my risk profile.\n\nDon't tell me to buy anything. Focus on what to trim, hedge, or leave alone.`; },
+  equity() { const q = readQ(), f = F('#fQ'); const m = q.earnMoves.map(x => x + '%'); while (m.length < 3) m.push(NS);
+    return `Act as an equity analyst. Analyze ${v(q.ticker)} for a position I would hold for ${v(q.holdingDays)} trading days. Do NOT recommend anything until you have worked through every step.\n\nHere is the data I have:\n- Price and date: $${v(q.price)} on ${v(q.date)}\n- Next earnings date: ${v(q.edate)} (${v(q.earningsDays)} trading days away)\n- Moves on the last three earnings days: ${m.join(', ')}\n- Latest results and guidance: ${v(q.guidance)}\n- 50-day and 200-day averages: $${v(q.ma50)} / $${v(q.ma200)}\n- 1-month return, stock vs SPY: ${v(q.ret1m)}% vs ${v(q.spy1m)}%\n- 3-month return, stock vs SPY: ${v(q.ret3m)}% vs ${v(q.spy3m)}%\n- Average daily range or ATR: ${v(q.atr)}\n- Max loss I accept on this trade: ${v(q.maxLossPct)}% of my account\n\nWork through this in order:\n1. Trend: is the price above or below its 50-day and 200-day averages, and do the two agree?\n2. Relative strength: is it beating SPY over 1 and 3 months? If not, why own it instead of the index?\n3. Earnings: what did the last report and guidance say? Does the next report land inside my holding period? If yes, compare the past earnings-day moves with my max loss and say whether to wait until after the report.\n4. Gaps: the stock cannot be traded while the market is closed. Put the invalidation level where a gap through it still keeps the loss inside my max loss.\n5. Given steps 1-4: long, short, or no-trade? If the stock lags SPY and earnings fall inside the holding period, default to no-trade.\n\nEnd with: direction, one-line thesis, the invalidation price, and the one fact from my data the thesis rests on. Use only the data above; write "not supplied" instead of guessing.`; },
+};
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-copy]'); if (!b) return;
+  const text = T[b.dataset.copy](), old = b.textContent;
+  try { await navigator.clipboard.writeText(text); b.textContent = 'Copied ✓'; }
+  catch { const pane = b.closest('.pane'); let pre = pane.querySelector('pre'); if (!pre) { pre = document.createElement('pre'); b.closest('.card').append(pre); } pre.textContent = text; b.textContent = 'Shown below — select and copy'; }
+  setTimeout(() => b.textContent = old, 2500);
+});
+
+/* ---------- wiring ---------- */
+const forms = { '#fA': runA, '#fS': runS, '#fE': runE, '#fC': runC, '#fQ': runQ };
+Object.entries(forms).forEach(([id, fn]) => $(id).addEventListener('submit', e => { e.preventDefault(); fn(); }));
+$('#toSize').onclick = () => { const r = runE(); if (r.stop) { setVals(F('#fS'), { entry: num(F('#fE').entry.value), stop: r.stop, asset: F('#fE').asset.value }); location.hash = 'size'; runS(); } };
+$('#fSet').addEventListener('submit', e => { e.preventDefault(); watch = F('#fSet').watch.value.split(/[,\s]+/).map(s => s.toUpperCase().trim()).filter(Boolean); store.set('watch', watch); renderTape(); startStream(); poll(); });
+F('#fSet').watch.value = watch.join(', ');
+const acct = store.get('acct', null); if (acct) setVals(F('#fS'), acct);
+
+const panes = ['analyze', 'size', 'exit', 'challenge', 'book', 'equity', 'resources'];
+function route() { const h = panes.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'analyze'; panes.forEach(p => $('#p-' + p).classList.toggle('on', p === h)); $$('#tabs a').forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === '#' + h ? 'page' : 'false')); if (h === 'book') renderBook(); }
+addEventListener('hashchange', route); route();
+
+/* ---------- resources ---------- */
+const RES = [
+  ['Charts & price', [['TradingView', 'https://www.tradingview.com/', 'Charting with every exchange feed; set alerts at your invalidation levels.'], ['CoinGecko', 'https://www.coingecko.com/', 'Prices, market caps, supply, exchange volumes.'], ['CoinMarketCap', 'https://coinmarketcap.com/', 'Market overview, CMC Fear & Greed and Altcoin Season indices.']]],
+  ['Derivatives & positioning', [['CoinGlass', 'https://www.coinglass.com/', 'Funding, open interest, liquidation heatmaps, long/short ratios.'], ['Velo', 'https://velo.xyz/', 'Clean perp funding, basis and OI dashboards.'], ['Laevitas', 'https://www.laevitas.ch/', 'Options skew, implied vol, max pain.'], ['Deribit Metrics', 'https://metrics.deribit.com/', 'BTC/ETH options flow and DVOL volatility index.']]],
+  ['Flows & on-chain', [['Farside Investors', 'https://farside.co.uk/btc/', 'Daily spot Bitcoin and Ether ETF flows.'], ['Glassnode Studio', 'https://studio.glassnode.com/', 'On-chain supply, holder cohorts, realized price.'], ['CryptoQuant', 'https://cryptoquant.com/', 'Exchange reserves and inflows, miner flows.'], ['Arkham', 'https://intel.arkm.com/', 'Wallet tracking — see when funds and whales move.']]],
+  ['DeFi & supply', [['DefiLlama', 'https://defillama.com/', 'TVL, stablecoin supply, DEX volume, fees and revenue.'], ['Tokenomist (Token Unlocks)', 'https://tokenomist.ai/', 'Upcoming token unlocks — supply you will be selling into.'], ['Dune', 'https://dune.com/', 'Community dashboards for nearly any protocol.']]],
+  ['Sentiment & macro', [['Crypto Fear & Greed', 'https://alternative.me/crypto/fear-and-greed-index/', 'Daily sentiment index used on this page.'], ['Economic calendar (Forex Factory)', 'https://www.forexfactory.com/calendar', 'CPI, FOMC, jobs — the dates that move everything.'], ['FRED', 'https://fred.stlouisfed.org/', 'Rates, dollar index, liquidity series.'], ['CME FedWatch', 'https://www.cmegroup.com/markets/interest-rates/cme-fedwatch-tool.html', 'Market-implied odds of the next rate decision.']]],
+  ['Stocks (for tab 6)', [['Earnings Whispers', 'https://www.earningswhispers.com/', 'Earnings dates and expected moves.'], ['Finviz', 'https://finviz.com/', 'Screener, moving averages, relative performance.'], ['SEC EDGAR', 'https://www.sec.gov/edgar/search/', 'The actual filings behind any headline.']]],
+];
+$('#resList').innerHTML = RES.map(([g, items]) => `<h3 style="margin:18px 0 8px">${g}</h3><div class="res">${items.map(([n, u, d]) => `<a href="${u}" target="_blank" rel="noopener"><b>${n}</b><span>${d}</span><span class="tag">${new URL(u).hostname.replace('www.', '')}</span></a>`).join('')}</div>`).join('');
+$('#foot').textContent = 'Decision aid, not financial advice. Rules: weekly is the boss · disagreement means no trade · risk 1–2% · notional ≤ 25% · never move a stop closer to get size.';
+
+/* ---------- boot ---------- */
+renderTape(); marketStrips(); startStream(); poll(); select(sel);
+setInterval(marketStrips, 5 * 60e3); setInterval(derivStrips, 60e3);
+setInterval(() => select(sel), 15 * 60e3); // refresh candles & analysis
+}
+</script>
+</body>
+</html>
