@@ -96,6 +96,7 @@ footer{font-size:13px;color:var(--mute)}
 </style>
 </head>
 <body>
+<div id="fatal" hidden style="background:#e8251a;color:#fff;padding:12px max(4vw,14px);font-size:15px"><b>Something went wrong.</b> If you just uploaded new files, make sure both <b>index.html</b> and <b>core.js</b> were replaced, then press Ctrl+Shift+R (Cmd+Shift+R on a Mac). If it keeps happening, send Claude this message:<br><code style="white-space:pre-wrap;display:block;margin-top:6px"></code></div>
 <header>
   <h1>Crypto Trading Desk</h1>
   <div class="status" id="status"><span class="dot" id="dot"></span><span id="statusText">Connecting to market data…</span></div>
@@ -246,6 +247,8 @@ footer{font-size:13px;color:var(--mute)}
       <label class="full">Watchlist (base symbols, comma separated)<input name="watch"></label>
       <div class="row full"><button class="btn">Save watchlist</button></div>
     </form>
+    <div class="row" style="margin-top:12px"><button type="button" class="btn ghost" id="diagBtn">Check connections</button><span class="muted" id="diagHint">Tests every data source from your browser.</span></div>
+    <div class="scroll"><table id="diagT" hidden><thead><tr><th>Source</th><th>Used for</th><th>Result</th></tr></thead><tbody></tbody></table></div>
     <p class="muted">Live data: Binance public market data (prices, candles, WebSocket stream) with Coinbase Exchange as the fallback; Binance and OKX perpetual futures for funding and open interest; CoinGecko for total market cap and BTC dominance; Alternative.me for the Fear &amp; Greed index; DefiLlama for DeFi TVL. No API keys, nothing sent anywhere but those public endpoints.</p>
     <p class="muted">This is a decision aid, not financial advice. The rules decide nothing for you — they force you to show your work before you risk money.</p>
   </details>
@@ -253,10 +256,17 @@ footer{font-size:13px;color:var(--mute)}
 </div></section>
 </main>
 
-<script src="core.js"></script>
+<script>
+// Show any script error on the page instead of hanging on "Loading…"
+window.addEventListener('error', e => { const b = document.getElementById('fatal'); if (b) { b.hidden = false; b.querySelector('code').textContent += (e.message || 'Script error') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '') + '\n'; } });
+window.addEventListener('unhandledrejection', e => { const b = document.getElementById('fatal'); if (b) { b.hidden = false; b.querySelector('code').textContent += 'Unhandled: ' + (e.reason && e.reason.message || e.reason) + '\n'; } });
+</script>
+<script src="core.js?v=3"></script>
 <script>
 {
-const D = window.Desk, { usd, pct, r2, has } = D.fmt;
+const D = window.Desk;
+if (!D || !D.predict || D.version !== 3) throw new Error('core.js is missing or out of date (needs version 3). Re-upload core.js next to index.html, then hard-refresh.');
+const { usd, pct, r2, has } = D.fmt;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = { get(k, d) { try { const v = localStorage.getItem('desk.' + k); return v ? JSON.parse(v) : d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('desk.' + k, JSON.stringify(v)); } catch {} } };
@@ -389,7 +399,7 @@ async function poll() {
     await Promise.all(watch.map(async s => {
       try { const t = await j(`${CB}/${s}-USD/stats`); onTick(s, +t.last, (t.last - t.open) / t.open * 100); } catch {}
     }));
-    if (!Object.keys(live).length) status('err', Object.keys(live).length ? 'Live · polling Coinbase every 15s' : 'Live feeds unreachable here (the Claude viewer blocks them) — open the hosted copy for live data, or enter values by hand');
+    if (!Object.keys(live).length) status('err', Object.keys(live).length ? 'Live · polling Coinbase every 15s' : (location.protocol === 'https:' && location.hostname.endsWith('github.io') ? 'Market data unreachable from this browser — an ad blocker or network may be blocking it. Use Check connections at the bottom.' : 'Live feeds unreachable here (the Claude viewer blocks them) — open your GitHub site for live data, or enter values by hand'));
     else streamStatus();
   }
   renderTape(); renderReadout();
@@ -638,22 +648,33 @@ async function allFunding() {
 let predLoading = false, fundMap = {};
 async function loadPredictions() {
   if (predLoading) return; predLoading = true;
-  fundMap = await allFunding();
+  const t0 = Date.now(), failed = [];
   let done = 0;
-  for (const sym of watch) {
-    $('#predNote').textContent = `Loading price history: ${sym} (${++done} of ${watch.length})…`;
-    try {
-      const { daily, h4 } = await longDaily(sym);
-      if (daily.length < 80) continue;
-      const P = D.prepSeries(daily);
-      pred[sym] = { daily, h4bias: D.structure(h4, 2).bias, bt: D.backtest(P, Math.min(1450, Math.max(60, daily.length - 540))), years: daily.length / 365 };
-      liveScore(sym);
-      renderPredictions();
-    } catch {}
-  }
+  const note = () => $('#predNote').textContent = `Loading price history: ${done} of ${watch.length} coins done…${failed.length ? ' (no data: ' + failed.join(', ') + ')' : ''}`;
+  note();
+  allFunding().then(m => { fundMap = m; liveScores(); });
+  const queue = [...watch];
+  const worker = async () => {
+    while (queue.length) {
+      const sym = queue.shift();
+      try {
+        const { daily, h4 } = await longDaily(sym);
+        if (daily.length < 80) throw new Error('too little history');
+        const P = D.prepSeries(daily);
+        pred[sym] = { daily, h4bias: D.structure(h4, 2).bias, bt: D.backtest(P, Math.min(1450, Math.max(60, daily.length - 540))), years: daily.length / 365 };
+        liveScore(sym); renderPredictions();
+      } catch (e) { failed.push(sym); }
+      done++; note();
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
   predLoading = false;
+  if (failed.length && !Object.keys(pred).length) {
+    $('#topUp').innerHTML = $('#topDn').innerHTML = '<li class="muted">No price history could be loaded. Open Settings &amp; data sources at the bottom and press “Check connections”.</li>';
+    $('#predT tbody').innerHTML = '<tr><td colspan="10" class="muted">No data. Use “Check connections” at the bottom of the page to see which source is blocked.</td></tr>';
+  }
   logCalls(); renderTrack();
-  $('#predNote').textContent = Object.keys(pred).length ? `Scores update with every live price tick · history refreshed ${new Date().toLocaleTimeString()}` : 'Price history could not be reached from here — open the hosted copy for live predictions.';
+  $('#predNote').textContent = Object.keys(pred).length ? `Scores update with every live price tick · history refreshed ${new Date().toLocaleTimeString()} in ${Math.round((Date.now() - t0) / 1000)}s${failed.length ? ' · no data for ' + failed.join(', ') : ''}` : 'Price history could not be reached. Use Check connections at the bottom of the page to see what is blocked.';
 }
 function liveScore(sym) {
   const p = pred[sym]; if (!p) return;
@@ -709,6 +730,25 @@ function renderTrack() {
     `<p class="muted">${pending.length} call${pending.length === 1 ? '' : 's'} waiting for their 7 days.</p>` +
     (done.length ? `<div class="scroll"><table><thead><tr><th>Date</th><th>Coin</th><th>Call</th><th class="n">Then</th><th class="n">7 days later</th><th>Result</th></tr></thead><tbody>${done.slice(-12).reverse().map(x => `<tr><td>${new Date(x.t).toLocaleDateString()}</td><td>${esc(x.s)}</td><td><span class="sig ${x.signal}">${x.signal}</span></td><td class="n">${usd(x.price)}</td><td class="n ${x.ret >= 0 ? 'up' : 'dn'}">${(x.ret * 100).toFixed(1)}%</td><td>${x.hit ? 'Right' : 'Wrong'}</td></tr>`).join('')}</tbody></table></div>` : '');
 }
+
+/* ---------- connection check ---------- */
+$('#diagBtn').onclick = async () => {
+  const tests = [
+    ['Binance prices', 'prices, candles, predictions', () => j(`${BN}/klines?symbol=BTCUSDT&interval=1d&limit=2`)],
+    ['Binance live stream', 'real-time ticks', () => new Promise((ok, no) => { const w = new WebSocket('wss://data-stream.binance.vision/ws/btcusdt@miniTicker'); const t = setTimeout(() => { w.close(); no(new Error('no tick in 8s')); }, 8000); w.onmessage = () => { clearTimeout(t); w.close(); ok(); }; w.onerror = () => { clearTimeout(t); no(new Error('blocked')); }; })],
+    ['Coinbase prices', 'fallback prices and candles', () => j(`${CB}/BTC-USD/stats`)],
+    ['Coinbase live stream', 'fallback real-time ticks', () => new Promise((ok, no) => { const w = new WebSocket('wss://ws-feed.exchange.coinbase.com'); const t = setTimeout(() => { w.close(); no(new Error('no tick in 8s')); }, 8000); w.onopen = () => w.send(JSON.stringify({ type: 'subscribe', product_ids: ['BTC-USD'], channels: ['ticker'] })); w.onmessage = ev => { if (JSON.parse(ev.data).type === 'ticker') { clearTimeout(t); w.close(); ok(); } }; w.onerror = () => { clearTimeout(t); no(new Error('blocked')); }; })],
+    ['Binance futures', 'funding, open interest', () => j('https://fapi.binance.com/fapi/v1/premiumIndex?symbol=BTCUSDT')],
+    ['OKX futures', 'fallback funding, open interest', () => j('https://www.okx.com/api/v5/public/funding-rate?instId=BTC-USDT-SWAP')],
+    ['CoinGecko', 'market cap, BTC dominance', () => j('https://api.coingecko.com/api/v3/global')],
+    ['Alternative.me', 'Fear & Greed', () => j('https://api.alternative.me/fng/?limit=1')],
+    ['DefiLlama', 'DeFi TVL', () => j('https://api.llama.fi/v2/historicalChainTvl')],
+  ];
+  const T = $('#diagT'); T.hidden = false; $('#diagHint').textContent = 'Testing…';
+  T.tBodies[0].innerHTML = tests.map(([n, u], i) => `<tr><td>${n}</td><td>${u}</td><td id="dg${i}">…</td></tr>`).join('');
+  await Promise.all(tests.map(async ([, , f], i) => { const t = Date.now(); try { await f(); $('#dg' + i).innerHTML = `<span class="up">OK</span> · ${Date.now() - t} ms`; } catch (e) { $('#dg' + i).innerHTML = `<span class="dn">Failed</span> · ${esc(e.message || e)}`; } }));
+  $('#diagHint').textContent = 'Done. “Failed” on a primary source is fine if its fallback says OK.';
+};
 
 /* ---------- resources ---------- */
 const RES = [
