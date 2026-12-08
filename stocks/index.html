@@ -117,6 +117,12 @@ input[type=range]{padding:0;min-height:44px;border:0;accent-color:var(--ink)}
 .hold input{min-height:44px;padding:8px 10px}.hold label{font-size:12px;color:var(--mute)}
 .x{border:0;background:var(--soft);width:44px;height:44px;border-radius:50%;cursor:pointer;font-size:18px}
 /* learn */
+.links{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:10px}
+.links a{display:block;background:var(--soft);border-radius:16px;padding:13px 15px;color:inherit;text-decoration:none;min-height:44px}
+.card .links a{background:var(--bg)}
+.links a:hover,.links a:focus-visible{background:var(--soft2)}
+.links b{display:block}.links b:after{content:" ↗";color:var(--mute);font-weight:400}.links span{display:block;font-size:14px;color:var(--mute);margin-top:2px}
+.rescat{margin-top:26px}.rescat h2{margin:0}
 .gloss{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
 .gloss div{background:var(--soft);border-radius:16px;padding:14px}.gloss b{display:block}.gloss span{font-size:14px;color:var(--mute)}
 table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
@@ -177,7 +183,7 @@ addEventListener('error', e => { const b = document.getElementById('fatal'); if 
 <header class="top"><div class="wrap bar">
   <a class="logo" href="#home"><i aria-hidden="true"></i>Stock Desk</a>
   <nav class="tabs" aria-label="Main">
-    <a href="#home">Home</a><a href="#ideas">Predictions</a><a href="#plan">Plan a trade</a><a href="#portfolio">Portfolio</a><a href="#learn">Learn</a>
+    <a href="#home">Home</a><a href="#ideas">Predictions</a><a href="#plan">Plan a trade</a><a href="#portfolio">Portfolio</a><a href="#learn">Learn</a><a href="#resources">Resources</a>
   </nav>
   <span class="pill" id="mkt"><i></i><span>Loading…</span></span>
   <a class="iconbtn" href="#settings" aria-label="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a>
@@ -226,6 +232,7 @@ addEventListener('error', e => { const b = document.getElementById('fatal'); if 
     <div class="stack"><div class="card" id="sTape"></div><div class="card" id="sEps"></div><div class="card" id="sInsider"></div><div class="card" id="sPeers"></div></div>
   </div>
   <div class="card white" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h3>Latest news</h3><span class="muted small" id="sNewsT"></span></div><div class="news" id="sNews"></div><button class="btn sm ghost" id="sMore" hidden style="margin-top:10px">Show more</button></div>
+  <div class="card" style="margin-top:16px" id="sLinks"></div>
 </section>
 
 <!-- IDEAS -->
@@ -321,6 +328,7 @@ addEventListener('error', e => { const b = document.getElementById('fatal'); if 
 <section class="page" id="p-learn">
   <h1>New to investing? Start here</h1>
   <p class="muted" style="max-width:64ch">Stock Desk is a checklist that slows you down before you buy. It never trades for you. Most of the time the right answer is to wait, and that's fine.</p>
+  <p><a class="btn sm ghost" href="#resources">Useful sites: news, charts, filings, calendars →</a></p>
   <div class="grid2" style="margin-top:18px">
     <div class="card"><h3>Your first trade, step by step</h3><ol class="steps">
       <li><b>Look around · Home</b>Tap a stock to see its chart and the desk's read. “Wait” is the most common answer and often the right one.</li>
@@ -365,6 +373,14 @@ addEventListener('error', e => { const b = document.getElementById('fatal'); if 
   <p class="muted small" style="margin-top:20px">Stock Desk is a decision aid, not financial advice.</p>
 </section>
 
+<!-- RESOURCES -->
+<section class="page" id="p-resources">
+  <h1>Resources</h1>
+  <p class="muted" style="max-width:64ch">Trusted sites for news, charts, company filings, calendars and learning, for both US and Canadian markets. They open in a new tab. Stock Desk isn't affiliated with any of them.</p>
+  <input id="resQ" placeholder="Filter, e.g. earnings, Canada, filings" autocomplete="off" aria-label="Filter resources" style="max-width:420px;margin-top:8px">
+  <div id="resList"></div>
+</section>
+
 <!-- SETTINGS -->
 <section class="page" id="p-settings">
   <h1>Settings</h1>
@@ -376,6 +392,7 @@ addEventListener('error', e => { const b = document.getElementById('fatal'); if 
       <div class="row"><button class="btn" id="kSave">Save and go live</button><button class="btn ghost" id="kSample">Use sample data</button></div>
       <div class="row"><button class="btn ghost sm" id="diagBtn">Check connections</button><button class="btn ghost sm" id="clrBtn">Clear saved price history</button></div>
       <div id="diag" class="small"></div></div>
+    <div class="card stack"><h3>Switch site</h3><p class="muted small" style="margin:0">Your crypto desk: live coin prices, predictions and the six trading checks.</p><div class="row"><a class="btn sm" href="../">Switch to Crypto Desk →</a></div></div>
     <div class="card stack"><h3>TSX data (Canadian stocks)</h3>
       <p class="muted small" style="margin:0">TSX prices, company details and news come free from a GitHub Action in your repo. It refreshes about every 20 minutes during market hours, so TSX prices are delayed. No key is needed to view them.</p>
       <label>GitHub repo (owner/name)<input id="ghRepo" autocomplete="off" spellcheck="false"></label>
@@ -739,7 +756,7 @@ async function openStock(sym) {
   sym = sym.toUpperCase(); sel = sym; store.set('sel', sym); resubscribe(sym); stockOpened = true;
   $('#sName').textContent = sym; $('#sSub').textContent = ''; $('#sLogo').innerHTML = esc(sym.slice(0, 2));
   $('#sRead').innerHTML = '<p class="muted">Reading the chart…</p>'; $('#sStats').innerHTML = ''; $('#sEarn').innerHTML = ''; $('#sNews').innerHTML = ''; ['#sAbout', '#sFund', '#sAnalyst', '#sEps', '#sInsider', '#sPeers'].forEach(id => { $(id).hidden = true; $(id).innerHTML = ''; }); renderTape();
-  cur = null; hover = null;
+  cur = null; hover = null; renderLinks(sym);
   if (location.hash !== '#stock') location.hash = 'stock';
   window.scrollTo(0, 0); drawChart();
   try { await getProfile(sym); } catch {}
@@ -751,7 +768,7 @@ async function openStock(sym) {
   if (isCA(sym)) { try { await getProfile(sym); } catch {} $('#sName').textContent = prof[sym]?.name || sym; $('#sSub').textContent = sym + ' · TSX' + (prof[sym]?.sector && prof[sym].sector !== 'TSX' ? ' · ' + prof[sym].sector : '') + ' · CAD'; }
   try { await getEarn(sym); } catch {}
   if (sel !== sym) return;
-  analyseSel(); renderStock();
+  analyseSel(); renderStock(); renderLinks(sym);
   newsAll = []; newsShown = 8;
   getNews(sym).then(n => { if (sel === sym) { newsAll = n; renderNews(); } }).catch(() => { $('#sNews').innerHTML = '<p class="muted small">News unavailable.</p>'; });
   loadCompany(sym);
@@ -1176,6 +1193,85 @@ $('#ghSave').onclick = async () => {
   $('#ghDiag').innerHTML = out.join('<br>'); renderCaPick();
 };
 
+/* ---------- RESOURCES + per-stock links ---------- */
+const RES = [
+  ['Market news', [
+    ['Reuters Markets', 'https://www.reuters.com/markets/', 'Fast, neutral wire news'], ['CNBC Markets', 'https://www.cnbc.com/markets/', 'Live US market coverage'],
+    ['Bloomberg Markets', 'https://www.bloomberg.com/markets', 'Global markets (some paywall)'], ['Yahoo Finance', 'https://finance.yahoo.com/', 'Quotes, news and free charts'],
+    ['MarketWatch', 'https://www.marketwatch.com/', 'US market news and columns'], ['Financial Times Markets', 'https://www.ft.com/markets', 'Global view (paywall)'],
+    ['The Wall Street Journal', 'https://www.wsj.com/finance', 'Business and markets (paywall)'], ['AP Business', 'https://apnews.com/business', 'Plain-language business news']]],
+  ['Canadian markets', [
+    ['TMX Money', 'https://money.tmx.com/', 'The Toronto Stock Exchange’s own quotes and company pages'], ['The Globe and Mail Investing', 'https://www.theglobeandmail.com/investing/', 'Canada’s main business paper'],
+    ['BNN Bloomberg', 'https://www.bnnbloomberg.ca/', 'Canadian business TV and news'], ['Financial Post', 'https://financialpost.com/investing', 'Canadian markets and investing'],
+    ['SEDAR+', 'https://www.sedarplus.ca/', 'Official filings of Canadian public companies'], ['Bank of Canada rates', 'https://www.bankofcanada.ca/rates/', 'Interest rates and announcements'],
+    ['Statistics Canada', 'https://www.statcan.gc.ca/', 'Jobs, inflation and GDP for Canada'], ['GetSmarterAboutMoney', 'https://www.getsmarteraboutmoney.ca/', 'Free investor education from Ontario’s regulator']]],
+  ['Charts and screeners', [
+    ['TradingView', 'https://www.tradingview.com/', 'Interactive charts for any market'], ['Finviz screener', 'https://finviz.com/screener.ashx', 'Filter US stocks by anything'],
+    ['Google Finance', 'https://www.google.com/finance/', 'Simple quotes and comparisons'], ['StockCharts', 'https://stockcharts.com/', 'Classic technical charts'],
+    ['Koyfin', 'https://www.koyfin.com/', 'Professional-style dashboards (free tier)'], ['Macrotrends', 'https://www.macrotrends.net/', 'Long-term charts of company financials']]],
+  ['Company filings and insiders', [
+    ['SEC EDGAR search', 'https://www.sec.gov/edgar/search/', 'Every US annual report (10-K), quarterly (10-Q) and news filing (8-K)'],
+    ['SEC insider filings', 'https://www.sec.gov/cgi-bin/srqsb?text=form-type%3D4&first=1&last=40', 'Latest Form 4 insider trades'],
+    ['SEDAR+', 'https://www.sedarplus.ca/', 'Canadian annual reports and news releases'], ['Investor relations pages', 'https://www.google.com/search?q=investor+relations', 'Search “COMPANY investor relations” for earnings slides and calls']]],
+  ['Earnings and calendars', [
+    ['Earnings Whispers', 'https://www.earningswhispers.com/calendar', 'Who reports this week'], ['Nasdaq earnings calendar', 'https://www.nasdaq.com/market-activity/earnings', 'Dates and expected earnings per share'],
+    ['Investing.com economic calendar', 'https://www.investing.com/economic-calendar/', 'Jobs, inflation and central-bank days'], ['Fed meeting calendar', 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm', 'US interest-rate decisions'],
+    ['Bank of Canada schedule', 'https://www.bankofcanada.ca/press/upcoming-events/', 'Canadian rate-decision dates']]],
+  ['Economy', [
+    ['FRED', 'https://fred.stlouisfed.org/', 'Free charts of almost every economic number'], ['US inflation (CPI)', 'https://www.bls.gov/cpi/', 'Official US inflation data'],
+    ['US jobs report', 'https://www.bls.gov/news.release/empsit.toc.htm', 'Monthly employment numbers'], ['US Treasury yields', 'https://home.treasury.gov/resource-center/data-chart-center/interest-rates', 'Official interest-rate data']]],
+  ['Mood and fear', [
+    ['CNN Fear & Greed', 'https://www.cnn.com/markets/fear-and-greed', 'One-number market mood'], ['AAII sentiment survey', 'https://www.aaii.com/sentimentsurvey', 'What individual investors expect'],
+    ['VIX (Cboe)', 'https://www.cboe.com/tradable_products/vix/', 'The market’s “fear gauge”']]],
+  ['Research and analysis', [
+    ['Morningstar', 'https://www.morningstar.com/', 'Fund and stock ratings'], ['Seeking Alpha', 'https://seekingalpha.com/', 'Investor articles and earnings call transcripts (some paywall)'],
+    ['Simply Wall St', 'https://simplywall.st/', 'Visual company reports'], ['Zacks', 'https://www.zacks.com/', 'Earnings estimates and ranks']]],
+  ['Learn', [
+    ['Investopedia', 'https://www.investopedia.com/', 'Plain-English definitions of every term'], ['Investor.gov', 'https://www.investor.gov/', 'The SEC’s free investor education'],
+    ['Khan Academy: finance', 'https://www.khanacademy.org/economics-finance-domain/core-finance', 'Free video lessons'], ['Bogleheads wiki', 'https://www.bogleheads.org/wiki/Main_Page', 'Long-term, low-cost investing'],
+    ['GetSmarterAboutMoney', 'https://www.getsmarteraboutmoney.ca/', 'Canadian investing basics']]],
+  ['Data behind this site', [
+    ['Finnhub', 'https://finnhub.io/', 'Live US prices, news and company data'], ['Twelve Data', 'https://twelvedata.com/', 'Price history'],
+    ['Wikipedia', 'https://www.wikipedia.org/', 'Company summaries'], ['Alpha Vantage', 'https://www.alphavantage.co/', 'Another free market-data API']]],
+];
+const linkCard = ([n, u, d]) => `<a href="${esc(u)}" target="_blank" rel="noopener"><b>${esc(n)}</b><span>${esc(d)}</span></a>`;
+function renderRes() {
+  const q = $('#resQ').value.trim().toLowerCase();
+  const html = RES.map(([cat, items]) => { const it = items.filter(x => !q || (cat + ' ' + x.join(' ')).toLowerCase().replace(/canadian/g, 'canadian canada').includes(q)); return it.length ? `<div class="rescat"><h2>${esc(cat)}</h2><div class="links">${it.map(linkCard).join('')}</div></div>` : ''; }).join('');
+  $('#resList').innerHTML = html || '<p class="muted" style="margin-top:20px">Nothing matches. Try another word.</p>';
+}
+$('#resQ').addEventListener('input', renderRes); renderRes();
+function stockLinks(sym) {
+  const e = encodeURIComponent;
+  if (isCA(sym)) {
+    const ven = /\.V$/.test(sym), base = sym.replace(/\.(TO|V|NE|CN)$/, ''), dot = base.replace(/-/g, '.');
+    return [
+      ['TMX Money', `https://money.tmx.com/en/quote/${e(dot)}`, 'The exchange’s own quote and company page'],
+      ['Yahoo Finance', `https://finance.yahoo.com/quote/${e(sym)}`, 'Quote, financials and news'],
+      ['The Globe and Mail', `https://www.theglobeandmail.com/investing/markets/stocks/${e(base)}-${ven ? 'X' : 'T'}/`, 'Canadian coverage and analyst views'],
+      ['Google Finance', `https://www.google.com/finance/quote/${e(dot)}:${ven ? 'CVE' : 'TSE'}`, 'Simple quote and news'],
+      ['TradingView', `https://www.tradingview.com/symbols/${ven ? 'TSXV' : 'TSX'}-${e(dot)}/`, 'Interactive chart'],
+      ['SEDAR+ filings', 'https://www.sedarplus.ca/landingpage/', `Search “${prof[sym]?.name || base}” for annual reports and news releases`],
+      ['News search', `https://news.google.com/search?q=${e((prof[sym]?.name || base) + ' stock')}`, 'Headlines from every outlet'],
+    ];
+  }
+  const ex = String(prof[sym]?.exchange || '').toUpperCase(), gx = ex.includes('NASDAQ') ? 'NASDAQ' : ex.includes('NEW YORK') || ex.includes('NYSE') ? 'NYSE' : '';
+  return [
+    ['Yahoo Finance', `https://finance.yahoo.com/quote/${e(sym)}`, 'Quote, financials and news'],
+    ['Google Finance', gx ? `https://www.google.com/finance/quote/${e(sym)}:${gx}` : `https://www.google.com/search?q=${e(sym + ' stock')}`, 'Simple quote and comparisons'],
+    ['TradingView', `https://www.tradingview.com/symbols/${gx ? gx + '-' : ''}${e(sym)}/`, 'Interactive chart'],
+    ['Finviz', `https://finviz.com/quote.ashx?t=${e(sym)}`, 'Snapshot, ratings and insider trades'],
+    ['SEC filings', `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${e(sym)}&type=&dateb=&owner=include&count=40`, 'Official reports: 10-K, 10-Q, 8-K, Form 4'],
+    ['Nasdaq.com', `https://www.nasdaq.com/market-activity/stocks/${e(sym.toLowerCase())}`, 'Quote, earnings date and short interest'],
+    ['MarketWatch', `https://www.marketwatch.com/investing/stock/${e(sym.toLowerCase())}`, 'News and analyst estimates'],
+    ['Seeking Alpha', `https://seekingalpha.com/symbol/${e(sym)}`, 'Articles and earnings call transcripts'],
+    ['Earnings Whispers', `https://www.earningswhispers.com/epsdetails/${e(sym.toLowerCase())}`, 'Next earnings date and expectations'],
+    ['Stocktwits', `https://stocktwits.com/symbol/${e(sym)}`, 'What traders are saying (noisy)'],
+    ['News search', `https://news.google.com/search?q=${e((prof[sym]?.name || sym) + ' stock')}`, 'Headlines from every outlet'],
+  ];
+}
+function renderLinks(sym) { $('#sLinks').innerHTML = `<h3>Research ${esc(sym)} on other sites</h3><p class="muted small" style="margin:4px 0 0">Second opinions, full financials and official filings. Opens in a new tab.</p><div class="links">${stockLinks(sym).map(linkCard).join('')}</div>`; }
+
 /* ---------- PLAN ---------- */
 let side = 'long', planA = null;
 $('#pSide').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; side = b.dataset.v; $$('#pSide button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#shortWarn').hidden = side !== 'short'; planFill(true); });
@@ -1328,7 +1424,7 @@ $('#diagBtn').onclick = async () => {
 };
 
 /* ---------- routing & live refresh ---------- */
-const pages = ['home', 'stock', 'ideas', 'plan', 'portfolio', 'learn', 'settings'];
+const pages = ['home', 'stock', 'ideas', 'plan', 'portfolio', 'learn', 'resources', 'settings'];
 function route() {
   const h = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
   pages.forEach(p => $('#p-' + p).classList.toggle('on', p === h));
