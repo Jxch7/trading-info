@@ -314,7 +314,7 @@
     const H = opt.horizon || HORIZON, start = opt.start || 210;
     const m = newModel(), byDate = new Map(), due = new Map(), out = {};
     for (const S_ of series) {
-      const P = lprep(S_.daily, spy); if (P.c.length < start + H + 2) continue;
+      const P = lprep(S_.daily, S_.bench || spy); if (P.c.length < start + H + 2) continue;
       out[S_.sym] = { P, preds: new Array(P.c.length).fill(null), sent: S_.sent };
       for (let t = start; t < P.c.length; t++) { const k = P.d[t]; if (!byDate.has(k)) byDate.set(k, []); byDate.get(k).push([S_.sym, t]); }
     }

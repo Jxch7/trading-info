@@ -22,6 +22,14 @@ The site opens on clearly labelled **sample data** until you add two free keys u
 
 Keys are saved only in your browser and sent only to their own service. The free Twelve Data plan allows 8 history downloads a minute, so the first load of a 15-stock watchlist takes about two minutes. History is then saved for the day.
 
+## Canadian stocks (TSX and TSX Venture)
+Finnhub's and Twelve Data's free plans don't include Toronto, so TSX data comes from a free GitHub Action in this repo (`.github/workflows/tsx-data.yml` runs `stocks/tsx/fetch_tsx.py`). About every 20 minutes during market hours it fetches, for each ticker in `stocks/tsx/symbols.txt`: two years of daily prices, today's 5-minute prices, the company description, key figures (P/E, dividend, margins…), analyst ratings and price target, earnings history and next date, and recent news. It publishes them to the repo's `data` branch, and the site reads them from there.
+- TSX prices are delayed by up to ~20 minutes (GitHub sometimes runs scheduled jobs late). No key is needed to view them.
+- **Add a stock** on the Predictions tab: pick TSX or TSX Venture, type the ticker (e.g. `SHOP`, `RCI.B`) and press Add. Tickers already in the list are added instantly. For a new ticker, either save a GitHub token in Settings → TSX data (fine-grained, this repo only, Contents: Read and write) so Add appends it to `symbols.txt` for you, or edit that file on GitHub yourself. The Action runs on that change, and the stock appears about 2 minutes later.
+- TSX stocks are compared with XIU (the TSX 60 fund) instead of SPY.
+- First run: open the repo's **Actions** tab, choose **TSX data**, then **Run workflow**. If Actions are off, enable them there first. GitHub pauses scheduled jobs in repos with no commits for 60 days; run it once by hand to restart.
+- The data source is Yahoo Finance's public (unofficial) endpoints, which can change without notice. If a ticker fails, its file keeps its last data plus an `error` note.
+
 ## What it does
 - **Home:** the S&P 500, Nasdaq 100, Dow and small-cap funds, plus your watchlist with sparklines and live prices.
 - **Stock page:** a price chart (1D intraday plus 1M–2Y, touch crosshair, optional 50/200-day averages) and **the desk's read**. That read is prompt 6, filled in automatically: trend, strength against the S&P 500, earnings inside your hold, and a gap-aware invalidation level with a maximum position size. Also key stats, earnings with past reactions, and news.

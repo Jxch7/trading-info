@@ -1,0 +1,38 @@
+name: TSX data
+# Fetches Toronto Stock Exchange prices, company details and news for the Stock Desk,
+# and publishes them to the `data` branch, which the site reads.
+on:
+  schedule:
+    - cron: '*/20 13-21 * * 1-5'   # every 20 minutes around market hours (UTC)
+    - cron: '41 9 * * *'           # once a day for news and company details
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['stocks/tsx/symbols.txt', 'stocks/tsx/fetch_tsx.py']
+permissions:
+  contents: write
+concurrency:
+  group: tsx-data
+  cancel-in-progress: false
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Load previous data
+        run: |
+          mkdir -p out
+          if git fetch -q --depth=1 origin data; then git archive FETCH_HEAD | tar -x -C out; fi
+      - name: Fetch TSX data
+        run: python3 stocks/tsx/fetch_tsx.py stocks/tsx/symbols.txt out
+      - name: Publish to the data branch
+        run: |
+          cd out
+          rm -rf .git
+          git init -q -b data
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "TSX data $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

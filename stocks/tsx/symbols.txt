@@ -1,0 +1,22 @@
+# TSX stocks the Stock Desk tracks. One per line. Use the Toronto ticker, e.g. RY or RCI.B;
+# add .V for TSX Venture (e.g. ABC.V). The site's "Add a TSX stock" button edits this file for you.
+XIU.TO  # iShares S&P/TSX 60 fund: the Canadian benchmark (keep this one)
+RY.TO
+TD.TO
+SHOP.TO
+ENB.TO
+CNR.TO
+CP.TO
+BMO.TO
+BNS.TO
+CNQ.TO
+SU.TO
+BN.TO
+ATD.TO
+CSU.TO
+TRI.TO
+MFC.TO
+L.TO
+DOL.TO
+BCE.TO
+ABX.TO
