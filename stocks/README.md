@@ -46,3 +46,7 @@ Finnhub's and Twelve Data's free plans don't include Toronto, so TSX data comes 
 Live behaviour: trades stream over Finnhub's WebSocket while the market is open (a green pulsing dot shows the seconds since the last trade, and the price flashes green or red). The stock you're viewing re-quotes every 15 seconds if the stream goes quiet, the 1D chart grows with every trade, news refreshes every 5 minutes, other quotes refresh every minute, scores re-run every 10 seconds, and history refreshes each new trading day.
 
 Decision aid, not financial advice.
+
+## Languages
+
+Settings → Language switches the whole desk between English, Cantonese (廣東話, Traditional characters, Hong Kong wording), Mandarin (國語, Traditional characters, Taiwan wording) and Southern Vietnamese (Tiếng Việt miền Nam). The desk's read, the reasons a stock may rise or fall, the predictions, the plan and the lessons are all translated (`i18n.js`). News headlines stay in their original language, each with a Translate link. Prices stay in each stock's own currency: CAD for TSX, USD for US.

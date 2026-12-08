@@ -73,6 +73,7 @@ label{display:block;font-weight:600;font-size:14px}label>input,label>select,labe
 /* stock page */
 .back{all:unset;cursor:pointer;color:var(--mute);font-weight:600;display:inline-flex;gap:6px;align-items:center;min-height:44px}
 .shead{display:flex;gap:14px;align-items:center;margin:4px 0 6px}
+.ccy{font-size:15px;font-weight:600;color:var(--mute);margin-left:8px;letter-spacing:0;vertical-align:.6em}.trl{display:inline-block;margin-left:8px;text-decoration:underline;cursor:pointer;color:var(--mute)}
 .bigpx{font-size:clamp(38px,6vw,56px);font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.05;white-space:nowrap}
 .fig{position:relative;height:300px;margin:12px 0 6px;touch-action:pan-y}.fig canvas{position:absolute;inset:0;width:100%;height:100%}
 .ranges{display:flex;gap:4px;flex-wrap:wrap}
@@ -173,6 +174,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;p
 }
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
+<script src="i18n.js?v=1"></script>
 </head>
 <body>
 <div id="fatal" hidden><b>Something went wrong.</b> Make sure index.html, core.js and stocks.js are all uploaded and up to date, then press Ctrl+Shift+R (Cmd+Shift+R on a Mac). If it keeps happening, send Claude this:<code style="display:block;white-space:pre-wrap;margin-top:6px"></code></div>
@@ -218,7 +220,7 @@ addEventListener('error', e => { const b = document.getElementById('fatal'); if 
 <section class="page" id="p-stock">
   <button class="back" id="back">← Back</button>
   <div class="shead"><div class="logo-c" id="sLogo"></div><div><h2 id="sName">—</h2><span class="muted" id="sSub"></span></div></div>
-  <div class="bigpx" id="sPx">—</div>
+  <div class="bigpx"><span id="sPx">—</span><span id="sCcy" class="ccy"></span></div>
   <div id="sChg" class="small"></div>
   <div class="fig"><canvas id="chart" aria-label="Price chart"></canvas></div>
   <div class="row" style="justify-content:space-between"><div class="ranges" id="ranges"></div><button class="chip" id="avgT" aria-pressed="false">Show 50 / 200-day averages</button></div>
@@ -385,6 +387,9 @@ addEventListener('error', e => { const b = document.getElementById('fatal'); if 
 <section class="page" id="p-settings">
   <h1>Settings</h1>
   <div class="grid2" style="margin-top:18px;align-items:start">
+    <div class="card stack"><h3>Language · 語言 · Ngôn ngữ</h3>
+      <select id="langSel" translate="no" aria-label="Language"><option value="en">English</option><option value="zh-HK">廣東話（繁體・香港）</option><option value="zh-TW">國語（繁體・台灣）</option><option value="vi">Tiếng Việt (miền Nam)</option></select>
+      <p class="muted small" style="margin:0" translate="no">Prices stay in each stock's own currency: CAD for TSX, USD for US. · 價格以股票本身貨幣顯示：TSX 用加元，美股用美元。 · Giá giữ theo tiền của từng mã: CAD cho TSX, USD cho Mỹ.</p></div>
     <div class="card stack"><h3>Market data keys</h3>
       <p class="muted small" style="margin:0">Both are free. Keys stay in this browser and are sent only to their own service. <a href="#learn">How to get them</a></p>
       <label>Finnhub API key<input id="kF" autocomplete="off" spellcheck="false"></label>
@@ -441,8 +446,11 @@ const sgn = v => (v >= 0 ? '+' : '−');
 const pc = (v, d = 2) => has(v) ? sgn(v) + Math.abs(v * 100).toFixed(d) + '%' : '—';
 const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2200); };
 const todayIso = () => S.iso(new Date());
+const LOC = window.I18N?.loc, LANG = window.I18N?.lang || 'en', tx = v => window.I18N?.tr ? window.I18N.tr(v) : v;
+const ccyOf = sym => /\.(TO|V)$/i.test(sym || '') ? 'CAD' : 'USD';
 
 let keys = store.get('keys', { f: '', t: '' });
+$('#langSel').value = LANG; $('#langSel').addEventListener('change', e => { store.set('lang', e.target.value); location.reload(); });
 let mode = keys.f && keys.t && !store.get('forceSample', false) ? 'live' : 'sample';
 let watch = store.get('watch', ['AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'TSLA', 'COST']);
 const INDEX = [['SPY', 'S&P 500'], ['QQQ', 'Nasdaq 100'], ['DIA', 'Dow Jones'], ['IWM', 'Small caps']];
@@ -606,7 +614,7 @@ function caLabel(sym, a) { // TSX stocks are measured against the TSX 60, so say
   const fix = v => typeof v === 'string' ? v.replace(/\bthe S&P 500\b/g, 'the TSX 60').replace(/\bSPY\b/g, 'the TSX 60') : Array.isArray(v) ? v.map(fix) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fix(x)])) : v;
   return { ...a, read: fix(a.read) };
 }
-function caAgo(sym) { const d = caFile[sym]; if (!d) return ''; const t = d.marketTime || d.updated; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
+function caAgo(sym) { const d = caFile[sym]; if (!d) return ''; const t = d.marketTime || d.updated; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : new Date(t).toLocaleDateString(LOC, { month: 'short', day: 'numeric' }); }
 
 /* ---------- sample mode helpers ---------- */
 const SAMPLE = { AAPL: ['Apple', 'Technology'], MSFT: ['Microsoft', 'Technology'], NVDA: ['NVIDIA', 'Semiconductors'], AMZN: ['Amazon', 'Retail'], GOOGL: ['Alphabet', 'Media'], META: ['Meta Platforms', 'Media'], TSLA: ['Tesla', 'Automobiles'], COST: ['Costco', 'Retail'], JPM: ['JPMorgan Chase', 'Banking'], V: ['Visa', 'Financial Services'], SPY: ['SPDR S&P 500 ETF', 'Index fund'], QQQ: ['Invesco QQQ', 'Index fund'], DIA: ['SPDR Dow Jones ETF', 'Index fund'], IWM: ['iShares Russell 2000', 'Index fund'] };
@@ -693,11 +701,17 @@ const getMarketNews = () => cache('mnews', 5 * 60e3, async () => { const r = awa
 async function getWiki(sym) {
   const name = (prof[sym]?.name || SAMPLE[sym]?.[0] || '').replace(/\b(Inc|Corp|Corporation|Ltd|PLC|Co|Holdings|Class [A-Z])\b\.?,?/gi, '').trim();
   if (!name) return null;
-  return cache('w.' + sym, 30 * 864e5, async () => {
+  return cache('w.' + (LANG === 'en' ? '' : LANG + '.') + sym, 30 * 864e5, async () => {
     const q = await j(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(name + ' company')}&srlimit=3&format=json&origin=*`);
     const first = name.split(/\s+/)[0].toLowerCase();
     const hit = (q.query?.search || []).find(x => x.title.toLowerCase().includes(first));
     if (!hit) return null;
+    const W = window.I18N?.wiki?.[LANG];
+    if (W) try {
+      const ll = await j(`https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(hit.title)}&prop=langlinks&lllang=${W[0]}&format=json&origin=*`);
+      const lt = Object.values(ll.query?.pages || {})[0]?.langlinks?.[0]?.['*'];
+      if (lt) { const r = await fetch(`https://${W[0]}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(lt.replace(/ /g, '_'))}`, { headers: { 'Accept-Language': W[1] } }); if (r.ok) { const sm = await r.json(); if (sm.extract) return { title: sm.title, text: sm.extract, url: sm.content_urls?.desktop?.page }; } }
+    } catch {}
     const sm = await j(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(hit.title.replace(/ /g, '_'))}`);
     return { title: sm.title, text: sm.extract, url: sm.content_urls?.desktop?.page };
   })();
@@ -787,7 +801,7 @@ const chgPill = v => has(v) ? `<span class="chg ${v >= 0 ? 'up' : 'dn'}">${pc(v)
 function renderHome() {
   const h = new Date().getHours();
   $('#hi').textContent = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-  $('#hiDate').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  $('#hiDate').textContent = new Date().toLocaleDateString(LOC, { weekday: 'long', month: 'long', day: 'numeric' });
   $('#onboard').innerHTML = mode === 'sample' ? `<div class="note" style="margin-bottom:20px"><b>You're looking at sample data, not real prices.</b> Connect two free data keys to go live — it takes about 4 minutes. <a href="#settings"><b>Connect now →</b></a></div>` : '';
   $('#idx').innerHTML = INDEX.map(([s, n]) => `<button data-s="${s}"><b>${n}</b><span>${live[s] ? usd(live[s].price) : '—'}</span>${chgPill(dayChg(s))}</button>`).join('');
   $('#wl').innerHTML = watch.length ? watch.map(s => `<button class="item" data-s="${esc(s)}"><span class="logo-c">${logo(s)}</span><span class="nm"><b>${esc(s)}</b><span>${esc(prof[s]?.name || '')}</span></span>${spark(hist[s])}<span class="px"><b>${live[s] ? usd(live[s].price) : '—'}</b>${chgPill(dayChg(s))}</span></button>`).join('') : '<p class="muted">Your watchlist is empty. Search for a stock above to add it.</p>';
@@ -798,7 +812,7 @@ function renderHome() {
 }
 async function loadMarketNews() {
   if (mode === 'sample') { $('#mnews').innerHTML = '<p class="muted small">Market headlines appear once live data is connected.</p>'; return; }
-  try { const n = await getMarketNews(); $('#mnews').innerHTML = n.slice(0, 6).map(newsItem).join('') || '<p class="muted small">No headlines right now.</p>'; $('#mnT').textContent = 'updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+  try { const n = await getMarketNews(); $('#mnews').innerHTML = n.slice(0, 6).map(newsItem).join('') || '<p class="muted small">No headlines right now.</p>'; $('#mnT').textContent = 'updated ' + new Date().toLocaleTimeString(LOC, { hour: 'numeric', minute: '2-digit' }); }
   catch { $('#mnews').innerHTML = '<p class="muted small">Market news unavailable.</p>'; }
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b && !b.closest('#qres')) openStock(b.dataset.s); });
@@ -860,12 +874,12 @@ function analyseSel() {
 function renderHeadline() {
   const sym = sel, h = hist[sym], l = live[sym];
   const price = hover ? hover.c : l?.price ?? h?.[h.length - 1]?.c;
-  const pe = $('#sPx'), txt = has(price) ? usd(price) : '—';
+  const pe = $('#sPx'), txt = has(price) ? usd(price) : '—'; $('#sCcy').textContent = has(price) ? ccyOf(sym) : '';
   if (pe.textContent !== txt) { const old = parseFloat(pe.textContent.replace(/[$,]/g, '')); pe.textContent = txt; if (!hover && has(old) && has(price)) { pe.classList.remove('fl-up', 'fl-dn'); void pe.offsetWidth; pe.classList.add(price >= old ? 'fl-up' : 'fl-dn'); } }
   if (!h) { $('#sChg').innerHTML = ''; return; }
   const n = Math.min(range, h.length - 1), base = range === 1 ? (l?.prev ?? h[h.length - 2].c) : h[h.length - 1 - n].c;
   const lab = range === 1 ? 'today' : 'past ' + RANGES.find(r => r[1] === range)[0];
-  if (hover) { $('#sChg').innerHTML = `<span class="muted">${hover.t ? new Date(hover.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : S.day(hover.d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>`; return; }
+  if (hover) { $('#sChg').innerHTML = `<span class="muted">${hover.t ? new Date(hover.t).toLocaleTimeString(LOC, { hour: 'numeric', minute: '2-digit' }) : S.day(hover.d).toLocaleDateString(LOC, { month: 'short', day: 'numeric', year: 'numeric' })}</span>`; return; }
   const ch = price / base - 1, dc = dayChg(sym);
   $('#sChg').innerHTML = `<span class="${ch >= 0 ? 'up' : 'dn'}"><b>${sgn(ch)}${usd(Math.abs(price - base))} (${pc(ch)})</b></span> <span class="muted">${lab}</span>${has(dc) && range !== 1 ? ` · <span class="${dc >= 0 ? 'up' : 'dn'}">${pc(dc)}</span> <span class="muted">today</span>` : ''}${liveBadge(sel)}`;
 }
@@ -881,10 +895,10 @@ function renderStock() {
   if (!cur) return;
   const { read, stats: s, inp, moves, earningsDays } = cur, sym = sel, e = earn[sym] || {};
   renderHeadline(); drawChart();
-  const v = VERD[read.direction];
+  const v = VERD[read.direction], B = x => LANG === 'en' ? `<b>${x}</b>` : x;
   $('#sRead').innerHTML = `<div class="row" style="justify-content:space-between"><h3>The desk's read</h3><span class="verdict ${read.direction}">${v[0]}</span></div>
     <p style="margin:0">${esc(read.thesis)}</p>
-    <p class="muted small" style="margin:0">${v[1]} ${has(read.invalidation) ? `It's wrong below <b>${usd(read.invalidation)}</b>.` : ''}${has(read.positionPct) ? ` Keep the position under <b>${read.positionPct.toFixed(0)}%</b> of your account so a bad gap costs at most 1%.` : ''}</p>
+    <p class="muted small" style="margin:0"><span>${v[1]}</span> ${has(read.invalidation) ? `<span>It's wrong below ${B(usd(read.invalidation))}.</span>` : ''}${has(read.positionPct) ? ` <span>Keep the position under ${B(read.positionPct.toFixed(0) + '%')} of your account so a bad gap costs at most 1%.</span>` : ''}</p>
     <details><summary>See the reasoning</summary><ol class="steps">${read.steps.map(x => `<li><b>${esc(x.title)}</b>${esc(x.text)}</li>`).join('')}</ol></details>
     <div class="row"><a class="btn sm" href="#plan">Plan this trade</a><button class="btn sm ghost" id="cpEq">Copy for Claude</button></div>`;
   $('#cpEq').onclick = () => copy(promptEquity());
@@ -896,14 +910,15 @@ function renderStock() {
     ['Support', usd(s.support)], ['Resistance', usd(s.resistance)], ['Market cap', cap ? '$' + (cap >= 1e12 ? (cap / 1e12).toFixed(2) + 'T' : (cap / 1e9).toFixed(1) + 'B') : '—'], ['Avg volume', s.avgVol ? (s.avgVol / 1e6).toFixed(1) + 'M' : '—'],
   ].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
   const inside = has(earningsDays) && earningsDays <= (num($('#pHold').value) ?? 15);
-  $('#sEarn').innerHTML = `<h3>Earnings</h3>${e.next ? `<p style="margin:6px 0"><b>${S.day(e.next).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</b> · in ${earningsDays} trading day${earningsDays === 1 ? '' : 's'}</p>` : '<p class="muted" style="margin:6px 0">Next date not supplied.</p>'}
+  $('#sEarn').innerHTML = `<h3>Earnings</h3>${e.next ? `<p style="margin:6px 0"><b>${S.day(e.next).toLocaleDateString(LOC, { weekday: 'short', month: 'short', day: 'numeric' })}</b> · in ${earningsDays} trading day${earningsDays === 1 ? '' : 's'}</p>` : '<p class="muted" style="margin:6px 0">Next date not supplied.</p>'}
     ${moves.length ? `<p class="small" style="margin:0">Moves after recent reports: ${moves.map(m => `<span class="${m.move >= 0 ? 'up' : 'dn'}"><b>${pc(m.move, 1)}</b></span>`).join(' · ')}</p>` : ''}
     ${e.surprise ? `<p class="muted small" style="margin:6px 0 0">${esc(e.surprise)}</p>` : ''}
     ${inside ? `<div class="note" style="margin-top:10px">Earnings fall inside a ${num($('#pHold').value) ?? 15}-day hold. Many careful traders wait until after the report.</div>` : ''}`;
 }
 let newsAll = [], newsShown = 8;
-const ago = ms => { const m = Math.round((Date.now() - ms) / 60000); return m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
-const newsItem = x => { const img = /^https:\/\//.test(x.image || '') ? x.image : ''; return `<a class="n${img ? '' : ' noimg'}" href="${/^https:\/\//.test(x.url) ? esc(x.url) : '#'}" target="_blank" rel="noopener"><span style="display:block"><b>${esc(x.headline)}</b><span>${esc(x.source)} · ${ago(x.datetime * 1000)}</span>${x.summary ? `<p>${esc(x.summary)}</p>` : ''}</span>${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</a>`; };
+const ago = ms => { const m = Math.round((Date.now() - ms) / 60000); return m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : new Date(ms).toLocaleDateString(LOC, { month: 'short', day: 'numeric' }); };
+document.addEventListener('click', e => { const s = e.target.closest?.('[data-trl]'); if (!s) return; e.preventDefault(); e.stopPropagation(); window.open(s.dataset.trl, '_blank', 'noopener'); }, true);
+const newsItem = x => { const img = /^https:\/\//.test(x.image || '') ? x.image : ''; return `<a class="n${img ? '' : ' noimg'}" href="${/^https:\/\//.test(x.url) ? esc(x.url) : '#'}" target="_blank" rel="noopener"><span style="display:block"><b>${esc(x.headline)}</b><span>${esc(x.source)} · ${ago(x.datetime * 1000)}${LANG !== 'en' ? `<span class="trl" role="link" data-trl="${esc('https://translate.google.com/?sl=auto&tl=' + window.I18N.gt[LANG] + '&op=translate&text=' + encodeURIComponent(x.headline + (x.summary ? '\n\n' + x.summary : '')))}">Translate</span>` : ''}</span>${x.summary ? `<p>${esc(x.summary)}</p>` : ''}</span>${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</a>`; };
 function renderNews() {
   const n = newsAll;
   $('#sNews').innerHTML = n.length ? n.slice(0, newsShown).map(newsItem).join('') : `<p class="muted small">${mode === 'sample' ? 'Company news appears once live data is connected.' : 'No news in the past two weeks.'}</p>`;
@@ -974,13 +989,13 @@ function renderEps(sym) {
   $('#sEps').hidden = false;
   $('#sEps').innerHTML = `<h3>Earnings history</h3>${q.length ? `<p class="muted small" style="margin:4px 0 0">Profit per share: <span style="color:var(--mute)">■</span> expected vs <span class="up">■</span> beat / <span class="dn">■</span> missed.</p>
     <div class="eps">${q.map(x => { const beat = (x.actual ?? 0) >= (x.estimate ?? 0); return `<div><div class="b"><i style="height:${Math.abs(x.estimate || 0) / mx * 66 + 4}px;background:var(--soft2)"></i><i style="height:${Math.abs(x.actual || 0) / mx * 66 + 4}px;background:var(${beat ? '--up' : '--dn'})"></i></div><b>${has(x.actual) ? x.actual : '—'}</b><br><span class="muted">${esc(x.period ? x.period.slice(0, 7) : 'Q' + x.quarter)}</span><br><span class="${beat ? 'up' : 'dn'}">${has(x.surprisePercent) ? (x.surprisePercent >= 0 ? '+' : '') + x.surprisePercent.toFixed(1) + '%' : ''}</span></div>`; }).join('')}</div>` : ''}
-    ${e.next ? `<p class="small" style="margin:12px 0 0">Next report <b>${S.day(e.next).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</b>${e.nextHour === 'bmo' ? ' before the open' : e.nextHour === 'amc' ? ' after the close' : ''}${has(e.nextEps) ? ` · expected EPS <b>${e.nextEps}</b>` : ''}${has(e.nextRev) ? ` · revenue <b>${fmtBig(e.nextRev)}</b>` : ''}</p>` : ''}`;
+    ${e.next ? `<p class="small" style="margin:12px 0 0">Next report <b>${S.day(e.next).toLocaleDateString(LOC, { month: 'short', day: 'numeric' })}</b>${e.nextHour === 'bmo' ? ' before the open' : e.nextHour === 'amc' ? ' after the close' : ''}${has(e.nextEps) ? ` · expected EPS <b>${e.nextEps}</b>` : ''}${has(e.nextRev) ? ` · revenue <b>${fmtBig(e.nextRev)}</b>` : ''}</p>` : ''}`;
 }
 function renderTape() {
   const t = trades[sel] || [];
   if (isCA(sel) && caFile[sel] && !t.length) { $('#sTape').innerHTML = `<h3>Price updates</h3><p class="muted small" style="margin:8px 0 0">TSX prices for ${esc(sel)} come from ${esc(CA_NAMES[caUsed[sel]] || 'your TSX source')} (last update ${caAgo(sel)}). ${caUsed[sel] === 'action' ? 'It refreshes about every 20 minutes during market hours.' : caUsed[sel] === 'fmp' || caUsed[sel] === 'td' ? 'It refreshes every 20 minutes.' : 'This free source gives end-of-day prices.'}${hist[sel].length < 230 ? ` Only ${hist[sel].length} days of history came back, so the self-teaching forecast skips this stock; EODHD or Financial Modeling Prep give more.` : ''} Trade-by-trade data for Toronto needs a paid plan.</p>`; return; }
   $('#sTape').innerHTML = `<div class="row" style="justify-content:space-between"><h3>${mode === 'sample' ? 'Trades (simulated)' : 'Live trades'}</h3><span class="small">${liveBadge(sel).replace(/^ · /, '')}</span></div>
-    ${t.length ? `<div class="tape" style="margin-top:8px">${t.slice(0, 12).map((x, i) => { const pv = t[i + 1]?.p ?? x.p; return `<div><b class="${x.p > pv ? 'up' : x.p < pv ? 'dn' : ''}">${usd(x.p)}</b><span>${x.v ? x.v.toLocaleString() + ' sh' : ''}</span><span class="muted">${new Date(x.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</span></div>`; }).join('')}</div>` : `<p class="muted small" style="margin:8px 0 0">${market().open || mode === 'sample' ? 'Trades will appear here the moment they happen.' : 'The market is closed. Trades stream here from 9:30 to 4:00 New York time.'}</p>`}`;
+    ${t.length ? `<div class="tape" style="margin-top:8px">${t.slice(0, 12).map((x, i) => { const pv = t[i + 1]?.p ?? x.p; return `<div><b class="${x.p > pv ? 'up' : x.p < pv ? 'dn' : ''}">${usd(x.p)}</b><span>${x.v ? x.v.toLocaleString() + ' sh' : ''}</span><span class="muted">${new Date(x.t).toLocaleTimeString(LOC, { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</span></div>`; }).join('')}</div>` : `<p class="muted small" style="margin:8px 0 0">${market().open || mode === 'sample' ? 'Trades will appear here the moment they happen.' : 'The market is closed. Trades stream here from 9:30 to 4:00 New York time.'}</p>`}`;
 }
 $('#sMore').onclick = () => { newsShown += 8; renderNews(); };
 
@@ -1035,7 +1050,7 @@ async function loadPredictions() {
     done++;
   }
   predBusy = false;
-  $('#ideaStatus').textContent = `Updated ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · scores move with live prices`;
+  $('#ideaStatus').textContent = `Updated ${new Date().toLocaleTimeString(LOC, { hour: 'numeric', minute: '2-digit' })} · scores move with live prices`;
   logIdeas(); renderTrack();
   runForecast(true).catch(e => { $('#fcStatus').textContent = 'Forecast unavailable: ' + e.message; });
 }
@@ -1121,7 +1136,7 @@ async function runForecast(force) {
     fc = S.teach(series, hist.SPY, mood); fcAt = Date.now();
     if (!fcSel || !fc.forecasts[fcSel]) fcSel = fc.forecasts[sel] ? sel : Object.keys(fc.forecasts)[0];
     const newsDays = new Set(series.flatMap(x => Object.keys(x.sent))).size;
-    $('#fcStatus').textContent = `Learned from ${fc.log.length.toLocaleString()} past forecasts · ${mode === 'sample' ? 'sample prices, news off' : newsDays + ' days of news remembered'} · updated ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+    $('#fcStatus').textContent = `Learned from ${fc.log.length.toLocaleString()} past forecasts · ${mode === 'sample' ? 'sample prices, news off' : newsDays + ' days of news remembered'} · updated ${new Date().toLocaleTimeString(LOC, { hour: 'numeric', minute: '2-digit' })}`;
     logForecasts(); renderForecast();
   } finally { fcBusy = false; }
 }
@@ -1138,13 +1153,14 @@ function renderForecast() {
   $('#fcPick').innerHTML = syms.map(s => `<button aria-pressed="${s === fcSel}" data-fc="${esc(s)}">${esc(s)}</button>`).join('');
   const f = F[fcSel]; if (!f) return;
   const H = fc.horizon, tdate = (() => { const d = S.day(hist[fcSel].at(-1).d); let n = 0; while (n < H) { d.setDate(d.getDate() + 1); if (d.getDay() % 6) n++; } return d; })();
-  $('#fcHead').innerHTML = `<div class="fchead"><div><div class="muted small">${esc(fcSel)} · by ${tdate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</div><div class="big2 ${f.pred >= 0 ? 'up' : 'dn'}">${f.pred >= 0 ? '+' : ''}${(f.pred * 100).toFixed(1)}%</div></div>
-    <div><div class="muted small">Price it expects</div><b style="font-size:20px">${usd(f.target)}</b></div>
+  $('#fcHead').innerHTML = `<div class="fchead"><div><div class="muted small">${esc(fcSel)} · by ${tdate.toLocaleDateString(LOC, { weekday: 'short', month: 'short', day: 'numeric' })}</div><div class="big2 ${f.pred >= 0 ? 'up' : 'dn'}">${f.pred >= 0 ? '+' : ''}${(f.pred * 100).toFixed(1)}%</div></div>
+    <div><div class="muted small">Price it expects</div><b style="font-size:20px">${usd(f.target)} <span class="muted small">${ccyOf(fcSel)}</span></b></div>
     <div><div class="muted small">Likely range</div><b style="font-size:20px">${usd(f.price * (1 + f.lo))} – ${usd(f.price * (1 + f.hi))}</b></div>
     <div><div class="muted small">How sure</div><b style="font-size:20px">${leanWord(f)}</b></div>
     <div><div class="muted small">News mood, last 3 days</div><b style="font-size:20px">${moodWord(f.news, f.newsN)}${f.newsN ? ` <span class="muted small">(${f.newsN} stories)</span>` : ''}</b></div></div>`;
   const st = f.stats;
-  $('#fcClose').innerHTML = st ? `<b>How close it got on ${esc(fcSel)}:</b> over the last year its forecasts missed by <b>${(st.mae * 100).toFixed(1)}%</b> on average, against ${(st.maeBase * 100).toFixed(1)}% for simply guessing the usual move. It called the direction right <b>${Math.round(st.hit * 100)}%</b> of the time; the stock rose in ${Math.round(st.upRate * 100)}% of weeks anyway.` : '';
+  if (st && LANG !== 'en') $('#fcClose').textContent = `How close it got on ${fcSel}: over the last year its forecasts missed by ${(st.mae * 100).toFixed(1)}% on average, against ${(st.maeBase * 100).toFixed(1)}% for simply guessing the usual move. It called the direction right ${Math.round(st.hit * 100)}% of the time; the stock rose in ${Math.round(st.upRate * 100)}% of weeks anyway.`;
+  else $('#fcClose').innerHTML = st ? `<b>How close it got on ${esc(fcSel)}:</b> over the last year its forecasts missed by <b>${(st.mae * 100).toFixed(1)}%</b> on average, against ${(st.maeBase * 100).toFixed(1)}% for simply guessing the usual move. It called the direction right <b>${Math.round(st.hit * 100)}%</b> of the time; the stock rose in ${Math.round(st.upRate * 100)}% of weeks anyway.` : '';
   const a = fc.stats;
   if (a) {
     const sk = a.skill * 100;
@@ -1183,7 +1199,7 @@ function drawForecast() {
   [mn + pad, (mn + mx) / 2, mx - pad].forEach(v => { g.beginPath(); g.moveTo(0, y(v)); g.lineTo(W - 64, y(v)); g.stroke(); g.fillText(usd(v), W - 60, y(v) + 4); });
   // today divider
   g.setLineDash([3, 4]); g.beginPath(); g.moveTo(x(n - 1), 0); g.lineTo(x(n - 1), H - 22); g.stroke(); g.setLineDash([]);
-  g.fillText(S.day(P.d[s0]).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }), 2, H - 6); g.textAlign = 'right'; g.fillText('today', x(n - 1) - 4, H - 6); g.fillText('+1 week', x(slots - 1) + 4, H - 6); g.textAlign = 'left';
+  g.fillText(S.day(P.d[s0]).toLocaleDateString(LOC, { month: 'short', day: 'numeric' }), 2, H - 6); g.textAlign = 'right'; g.fillText(tx('today'), x(n - 1) - 4, H - 6); g.fillText(tx('+1 week'), x(slots - 1) + 4, H - 6); g.textAlign = 'left';
   // forecast cone
   g.beginPath(); g.moveTo(x(n - 1), y(last));
   for (let k = 1; k <= Hz; k++) { const w = Math.sqrt(k / Hz); g.lineTo(x(n - 1 + k), y(last + (hi - f.price) * w + (f.target - f.price) * (k / Hz) * (1 - w))); }
@@ -1205,7 +1221,7 @@ function drawCurve() {
   const x = i => 2 + i / (c.length - 1) * (W - 50), y = v => 6 + (1 - (v - mn) / (mx - mn)) * (H - 28);
   g.font = '12px Figtree, sans-serif'; g.fillStyle = col('--mute');
   [mn + pad, mx - pad].forEach(v => g.fillText((v * 100).toFixed(1) + '%', W - 44, y(v) + 4));
-  g.fillText(S.day(c[0].d).toLocaleDateString(undefined, { month: 'short', year: '2-digit' }), 2, H - 4); g.fillText('now', W - 74, H - 4);
+  g.fillText(S.day(c[0].d).toLocaleDateString(LOC, { month: 'short', year: '2-digit' }), 2, H - 4); g.fillText(tx('now'), W - 74, H - 4);
   [['maeBase', col('--mute'), 1.8], ['mae', '#3b82f6', 2.5]].forEach(([k, cc, lw]) => { g.strokeStyle = cc; g.lineWidth = lw; g.beginPath(); c.forEach((p, i) => i ? g.lineTo(x(i), y(p[k])) : g.moveTo(x(i), y(p[k]))); g.stroke(); });
 }
 new ResizeObserver(() => { drawForecast(); drawCurve(); }).observe($('#fcChart'));
@@ -1282,7 +1298,7 @@ $('#ghSave').onclick = async () => {
   gh = { repo: $('#ghRepo').value.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, ''), token: $('#ghTok').value.trim() }; store.set('gh', gh); caIndex = null;
   $('#ghDiag').innerHTML = 'Checking…';
   const out = [];
-  const ix = await getCaIndex(); out.push(ix ? `<span class="up">✓ TSX data found: ${ix.symbols.filter(x => !x.error).length} stocks, updated ${new Date(ix.updated).toLocaleString()}</span>` : `<span class="dn">✗ No TSX data in ${esc(ghRepo() || '(no repo)')} yet. Open the repo's Actions tab and run “TSX data”.</span>`);
+  const ix = await getCaIndex(); out.push(ix ? `<span class="up">✓ TSX data found: ${ix.symbols.filter(x => !x.error).length} stocks, updated ${new Date(ix.updated).toLocaleString(LOC)}</span>` : `<span class="dn">✗ No TSX data in ${esc(ghRepo() || '(no repo)')} yet. Open the repo's Actions tab and run “TSX data”.</span>`);
   if (gh.token) { try { const r = await fetch(`https://api.github.com/repos/${ghRepo()}/contents/${symbolsPath()}`, { headers: { Authorization: 'Bearer ' + gh.token } }); out.push(r.ok ? '<span class="up">✓ Token can read the TSX list</span>' : `<span class="dn">✗ Token check failed (GitHub ${r.status})</span>`); } catch (e) { out.push('<span class="dn">✗ ' + esc(e.message) + '</span>'); } }
   $('#ghDiag').innerHTML = out.join('<br>'); renderCaPick();
 };
@@ -1491,6 +1507,7 @@ function promptEquity() {
   return `Act as an equity analyst. Analyze ${sel} for a position I would hold for ${i.holdingDays} trading days. Do NOT recommend anything until you have worked through every step.\n\nHere is the data I have:\n- Price and date: ${usd(i.price)} on ${todayIso()}\n- Next earnings date: ${e.next || 'not supplied'} (${a.earningsDays ?? 'not supplied'} trading days away)\n- Moves on the last three earnings days: ${m.join(', ')}\n- Latest results and guidance: ${i.guidance || 'not supplied'}\n- 50-day and 200-day averages: ${usd(i.ma50)} / ${usd(i.ma200)}\n- 1-month return, stock vs SPY: ${i.ret1m}% vs ${i.spy1m}%\n- 3-month return, stock vs SPY: ${i.ret3m}% vs ${i.spy3m}%\n- Average daily range or ATR: ${usd(i.atr)}\n- Max loss I accept on this trade: ${i.maxLossPct}% of my account\n\nWork through this in order:\n1. Trend: is the price above or below its 50-day and 200-day averages, and do the two agree?\n2. Relative strength: is it beating SPY over 1 and 3 months? If not, why own it instead of the index?\n3. Earnings: what did the last report and guidance say? Does the next report land inside my holding period? If yes, compare the past earnings-day moves with my max loss and say whether to wait until after the report.\n4. Gaps: the stock cannot be traded while the market is closed. Put the invalidation level where a gap through it still keeps the loss inside my max loss.\n5. Given steps 1-4: long, short, or no-trade? If the stock lags SPY and earnings fall inside the holding period, default to no-trade.\n\nEnd with: direction, one-line thesis, the invalidation price, and the one fact from my data the thesis rests on. Use only the data above; write "not supplied" instead of guessing.`;
 }
 async function copy(text) {
+  if (window.I18N?.claude?.[LANG]) text += '\n\n' + window.I18N.claude[LANG];
   try { await navigator.clipboard.writeText(text); toast('Copied — paste it into Claude'); }
   catch { const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;inset:20% 5% auto;height:50vh;z-index:60'; document.body.append(t); t.select(); toast('Select all and copy, then tap outside'); t.addEventListener('blur', () => t.remove()); }
 }
