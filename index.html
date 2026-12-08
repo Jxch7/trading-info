@@ -50,6 +50,15 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
 nav.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:2px solid var(--ink);margin-bottom:16px}
 nav.tabs a{flex:none;text-decoration:none;padding:10px 14px;font-weight:600;font-size:15px;border-radius:4px 4px 0 0;min-height:44px;display:flex;align-items:center}
 nav.tabs a[aria-current=page]{background:var(--ink);color:var(--panel)}
+@media(min-width:900px){nav.tabs{flex-wrap:wrap;overflow:visible}}
+nav.tabs a.tut{margin-left:auto;border:2px solid var(--ink);border-bottom:0}
+.gloss{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.gloss div{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px}
+.gloss b{display:block;font-family:"Inter Tight",sans-serif;font-size:16px}.gloss span{font-size:14px;color:var(--mute)}
+.go{display:inline-block;margin-top:6px;font-weight:600;font-size:14px}
+.rules li{padding:4px 0}
+.newbie{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--ink);color:var(--panel);border-radius:6px;padding:10px 14px;margin-bottom:12px}
+.newbie[hidden]{display:none}.newbie a{color:inherit;font-weight:700}.newbie button{background:none;border:0;color:inherit;font-size:20px;min-width:44px;min-height:44px;cursor:pointer}
 .pane{display:none}.pane.on{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:16px}
 form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;align-content:start}
 label{font-size:13px;font-weight:600;color:var(--mute);display:flex;flex-direction:column;gap:4px}
@@ -123,8 +132,9 @@ footer{font-size:13px;color:var(--mute)}
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="wrap">
+<div class="newbie" id="newbie" hidden><span>New to trading or to this site? <a href="#tutorial">Start with the 5-minute tutorial →</a></span><button type="button" id="newbieX" aria-label="Dismiss">×</button></div>
 <nav class="tabs" id="tabs">
-  <a href="#predict">Predictions</a><a href="#analyze">1 · Timeframe analysis</a><a href="#size">2 · Position size</a><a href="#exit">3 · Exit plan</a><a href="#challenge">4 · Destroy my trade</a><a href="#book">5 · Portfolio review</a><a href="#equity">6 · Equity analyst</a><a href="#resources">Resources</a>
+  <a href="#predict">Predictions</a><a href="#analyze">1 · Timeframes</a><a href="#size">2 · Position size</a><a href="#exit">3 · Exit plan</a><a href="#challenge">4 · Destroy my trade</a><a href="#book">5 · Portfolio</a><a href="#equity">6 · Stocks</a><a href="#resources">Resources</a><a href="#tutorial" class="tut">Tutorial</a>
 </nav>
 
 <div class="pane" id="p-predict">
@@ -230,6 +240,89 @@ footer{font-size:13px;color:var(--mute)}
     <div class="row full"><button class="btn">Analyse</button><button type="button" class="btn ghost" data-copy="equity">Copy prompt for Claude</button></div>
   </form></div>
   <div class="card" id="oQ"></div>
+</div>
+
+<div class="pane" id="p-tutorial">
+  <div style="grid-column:1/-1">
+    <h2>How to use the desk, step by step</h2>
+    <p style="max-width:70ch">The desk works like a checklist: find an idea, confirm the trend, plan the exit, size the trade, then try to talk yourself out of it. You don't need to understand every number on day one. Each tab shows its reasoning, and <b>NO-TRADE is the most common and often the best answer</b>.</p>
+  </div>
+
+  <div class="card">
+    <h3>The screen at a glance</h3>
+    <ol class="steps">
+      <li><b>Black price strip</b>Live prices for your watchlist. Click a coin to analyse it. Change the list in Settings at the bottom.</li>
+      <li><b>Big left panel</b>The selected coin's price and the desk's verdict: LONG, SHORT or NO-TRADE, with a one-line reason.</li>
+      <li><b>Chart</b>One year of daily prices, the 50-day average (blue), the 200-day average (gold), and support and resistance (dashed).</li>
+      <li><b>Small boxes</b>The mood of the whole market: funding, open interest, Fear &amp; Greed, BTC dominance, market cap.</li>
+      <li><b>Status, top right</b>A green dot and “last tick just now” means the data is live. If it isn't, use Check connections at the bottom.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h3>Your trade, in six steps</h3>
+    <ol class="steps">
+      <li><b>Find ideas · Predictions</b>Look at “Most likely to rise”. Only trust a call when “Past RISE calls right” is clearly above “Coin rose anyway”. This is a shortlist, not a buy signal.<br><a class="go" href="#predict">Open Predictions →</a></li>
+      <li><b>Confirm the trend · tab 1</b>Click the coin and read the five steps. Continue only if the decision says LONG. NO-TRADE means stop here.<br><a class="go" href="#analyze">Open Timeframe analysis →</a></li>
+      <li><b>Plan the exit first · tab 3</b>Press Build plan: you get a stop-loss, a first take-profit (sell half there) and a plan for the rest. If it says POOR R:R, skip the trade.<br><a class="go" href="#exit">Open Exit plan →</a></li>
+      <li><b>Size it · tab 2</b>Press “Size this trade →”, enter your real account size, keep risk at 1%. It tells you exactly how much to buy so a stop-out costs only 1%.<br><a class="go" href="#size">Open Position size →</a></li>
+      <li><b>Attack it · tab 4</b>Write one honest sentence about why you want the trade and press Attack it. Conviction below 5 means wait or go smaller.<br><a class="go" href="#challenge">Open Destroy my trade →</a></li>
+      <li><b>Check the whole book · tab 5</b>Once you hold a few coins, add them and press Review. It warns when “different” coins are really one big Bitcoin bet.<br><a class="go" href="#book">Open Portfolio review →</a></li>
+    </ol>
+    <p class="muted">Tab 6 is for stocks — skip it unless you trade shares.</p>
+  </div>
+
+  <div class="card">
+    <h3>A worked example</h3>
+    <ol class="steps">
+      <li><b>Predictions</b>SOL shows RISE, score +6. Past RISE calls were right 64% of the time against 55% for “rose anyway” — worth a look.</li>
+      <li><b>Tab 1</b>LONG: the weekly and daily trends both point up.</li>
+      <li><b>Tab 3</b>Stop $182, first target $214, 2.1R — acceptable.</li>
+      <li><b>Tab 2</b>A $5,000 account at 1% risk: buy 2.7 SOL. If the stop is hit you lose $50.</li>
+      <li><b>Tab 4</b>Conviction 6/10, funding slightly crowded → take a smaller position or wait for a dip.</li>
+    </ol>
+    <p class="muted">Illustrative numbers, not a recommendation.</p>
+  </div>
+
+  <div class="card">
+    <h3>Rules for beginners</h3>
+    <ol class="rules">
+      <li><b>Practise with no money for 2–4 weeks.</b> Write down what you would have done; the Predictions tab grades its own calls after 7 days.</li>
+      <li><b>Risk 1% or less per trade.</b> Ten losses in a row costs about 10%, not your account.</li>
+      <li><b>Set the stop-loss on the exchange when you enter</b>, and never move it further away.</li>
+      <li><b>No leverage and no shorting</b> until you have been consistent for months.</li>
+      <li><b>NO-TRADE is a valid answer.</b> Most days, doing nothing is right.</li>
+      <li><b>Predictions are probabilities, not promises.</b> Nobody reliably predicts crypto.</li>
+    </ol>
+    <h3 style="margin-top:14px">Your 5-minute daily routine</h3>
+    <ol class="rules">
+      <li>Check the status says Live.</li><li>Glance at Fear &amp; Greed and market cap.</li><li>Scan Predictions for anything new.</li>
+      <li>For coins you hold, confirm tab 1 still agrees and your stop is in place.</li><li>Close the site — watching every tick leads to bad decisions.</li>
+    </ol>
+  </div>
+
+  <div style="grid-column:1/-1">
+    <h3 style="margin:8px 0 10px">Words you will see</h3>
+    <div class="gloss">
+      <div><b>Long / short</b><span>Long: buy and profit if it rises. Short: profit if it falls — riskier, skip it as a beginner.</span></div>
+      <div><b>Stop-loss</b><span>A price where you sell automatically to cap the loss. Every trade needs one.</span></div>
+      <div><b>Take-profit</b><span>A price where you sell some or all to lock in a gain.</span></div>
+      <div><b>Support / resistance</b><span>Recent prices where the coin bounced up (support) or was pushed back (resistance).</span></div>
+      <div><b>Moving average</b><span>The average price over a period. Price above a rising average means an uptrend.</span></div>
+      <div><b>Weekly / daily / 4-hour</b><span>Chart timeframes. The weekly is the boss: if weekly and daily disagree, there is no trade.</span></div>
+      <div><b>RSI</b><span>Momentum from 0 to 100. Above 70: ran up fast, risky to buy. Below 30: dropped fast.</span></div>
+      <div><b>ATR</b><span>How much the coin normally moves in a day. Used to place stops outside normal noise.</span></div>
+      <div><b>R and R:R</b><span>1R is the amount you risk. A 2R target makes twice what you would lose at the stop.</span></div>
+      <div><b>Funding rate</b><span>A fee between futures traders. High and positive means too many people are betting on a rise — often a warning.</span></div>
+      <div><b>Open interest</b><span>How much money is in futures bets on the coin. Rising fast means more leverage and sharper moves.</span></div>
+      <div><b>Fear &amp; Greed</b><span>Market mood from 0 (panic) to 100 (euphoria). Extremes often come before reversals.</span></div>
+      <div><b>BTC dominance</b><span>Bitcoin's share of the whole crypto market. Rising: money is hiding in Bitcoin.</span></div>
+      <div><b>Correlation to BTC</b><span>How closely a coin follows Bitcoin, from −1 to 1. Above 0.7, it is mostly a Bitcoin bet.</span></div>
+      <div><b>Backtest / hit rate</b><span>How often the model's past calls were right, tested day by day on history.</span></div>
+      <div><b>Notional</b><span>The full dollar value of a position. The desk caps it at 25% of your account.</span></div>
+    </div>
+    <p class="muted" style="margin-top:14px">Stuck? Every tab has a “Copy prompt for Claude” button: paste it into Claude to have the numbers explained in plain English. This site is a decision aid, not financial advice.</p>
+  </div>
 </div>
 
 <div class="pane" id="p-resources">
@@ -622,9 +715,12 @@ $('#fSet').addEventListener('submit', e => { e.preventDefault(); watch = F('#fSe
 F('#fSet').watch.value = watch.join(', ');
 const acct = store.get('acct', null); if (acct) setVals(F('#fS'), acct);
 
-const panes = ['predict', 'analyze', 'size', 'exit', 'challenge', 'book', 'equity', 'resources'];
+const panes = ['predict', 'analyze', 'size', 'exit', 'challenge', 'book', 'equity', 'resources', 'tutorial'];
 function route() { const h = panes.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'analyze'; panes.forEach(p => $('#p-' + p).classList.toggle('on', p === h)); $$('#tabs a').forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === '#' + h ? 'page' : 'false')); if (h === 'book') renderBook(); if (h === 'predict') { renderPredictions(); renderTrack(); } }
-addEventListener('hashchange', route); route();
+addEventListener('hashchange', () => { route(); if (location.hash) $('#tabs').scrollIntoView({ block: 'start' }); }); route();
+if (!store.get('seenTut', false)) { $('#newbie').hidden = false; }
+const seen = () => { store.set('seenTut', true); $('#newbie').hidden = true; };
+$('#newbieX').onclick = seen; $('#newbie a').addEventListener('click', seen); $$('#tabs a.tut').forEach(a => a.addEventListener('click', seen));
 
 
 /* ---------- predictions ---------- */
