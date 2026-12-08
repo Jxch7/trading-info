@@ -392,9 +392,23 @@ addEventListener('error', e => { const b = document.getElementById('fatal'); if 
       <div class="row"><button class="btn" id="kSave">Save and go live</button><button class="btn ghost" id="kSample">Use sample data</button></div>
       <div class="row"><button class="btn ghost sm" id="diagBtn">Check connections</button><button class="btn ghost sm" id="clrBtn">Clear saved price history</button></div>
       <div id="diag" class="small"></div></div>
-    <div class="card stack"><h3>Switch site</h3><p class="muted small" style="margin:0">Your crypto desk: live coin prices, predictions and the six trading checks.</p><div class="row"><a class="btn sm" href="../">Switch to Crypto Desk →</a></div></div>
+    <div class="card stack"><h3>Switch site</h3><p class="muted small" style="margin:0">Your crypto desk: live coin prices, predictions and the six trading checks.</p><div class="row"><a class="btn sm" href="../" data-site="crypto">Switch to Crypto Desk →</a></div></div>
     <div class="card stack"><h3>TSX data (Canadian stocks)</h3>
       <p class="muted small" style="margin:0">TSX prices, company details and news come free from a GitHub Action in your repo. It refreshes about every 20 minutes during market hours, so TSX prices are delayed. No key is needed to view them.</p>
+      <label>Where TSX data comes from<select id="caSrc">
+        <option value="auto">Auto: use the first source below that works (recommended)</option>
+        <option value="action">GitHub Action feed (no key)</option>
+        <option value="fmp">Financial Modeling Prep (free key)</option>
+        <option value="eod">EODHD (free key, 20 lookups a day)</option>
+        <option value="av">Alpha Vantage (free key, 25 lookups a day, 100 days of history)</option>
+        <option value="td">Twelve Data (your key above; Toronto needs a paid plan)</option>
+      </select></label>
+      <label>Financial Modeling Prep key <a class="small" href="https://site.financialmodelingprep.com/register" target="_blank" rel="noopener">get one free</a><input id="kFmp" autocomplete="off" spellcheck="false"></label>
+      <label>EODHD key <a class="small" href="https://eodhd.com/register" target="_blank" rel="noopener">get one free</a><input id="kEod" autocomplete="off" spellcheck="false"></label>
+      <label>Alpha Vantage key <a class="small" href="https://www.alphavantage.co/support/#api-key" target="_blank" rel="noopener">get one free</a><input id="kAv" autocomplete="off" spellcheck="false"></label>
+      <p class="muted small" style="margin:0">Free plans change often and not every one includes Toronto. Press <b>Test TSX sources</b>: it looks up RY (Royal Bank) with each source and shows which ones work for you.</p>
+      <div class="row"><button class="btn sm ghost" id="caTest">Test TSX sources</button></div>
+      <div id="caTestOut" class="small"></div>
       <label>GitHub repo (owner/name)<input id="ghRepo" autocomplete="off" spellcheck="false"></label>
       <label>GitHub token, optional: lets “Add” track new TSX stocks in one tap<input id="ghTok" type="password" autocomplete="off" spellcheck="false"></label>
       <details class="small"><summary>How to make the token (2 minutes)</summary><ol class="steps" style="margin-top:8px">
@@ -497,18 +511,78 @@ function symbolsPath() { // where tsx/symbols.txt lives in the repo, from this p
 }
 const caFile = {};
 let caIndex = null, fhNoCA = false;
+/* TSX sources: every one returns the same shape as the Action's file */
+let caCfg = store.get('caCfg', { src: 'auto', fmp: '', eod: '', av: '' });
+const caUsed = {}; // sym -> source that delivered
+const CA_NAMES = { action: 'GitHub Action feed', fmp: 'Financial Modeling Prep', eod: 'EODHD', av: 'Alpha Vantage', td: 'Twelve Data' };
+const caParts = sym => { const m = sym.match(/^(.*)\.(TO|V|NE|CN)$/) || [0, sym, 'TO']; return { base: m[1], ven: m[2] === 'V' }; };
+const fromRows = (sym, rows, extra = {}) => { rows = rows.filter(k => k.c > 0).sort((a, b) => (a.d < b.d ? -1 : 1)); if (!rows.length) throw new Error('no prices returned'); return { sym, daily: rows, price: rows.at(-1).c, prev: rows.at(-2)?.c, updated: Date.now(), ...extra }; };
+const CA_SRC = {
+  async fmp(sym) {
+    if (!caCfg.fmp) throw Object.assign(new Error('no key'), { code: 'nokey' });
+    const k = encodeURIComponent(caCfg.fmp), from = S.iso(new Date(Date.now() - 760 * 864e5));
+    const r = await j(`https://financialmodelingprep.com/stable/historical-price-eod/full?symbol=${encodeURIComponent(sym)}&from=${from}&apikey=${k}`);
+    const arr = Array.isArray(r) ? r : r.historical || [];
+    if (!arr.length) throw new Error(r['Error Message'] || r.message || 'no data for this ticker on your plan');
+    const d = fromRows(sym, arr.map(x => ({ d: String(x.date).slice(0, 10), o: +x.open, h: +x.high, l: +x.low, c: +x.close, v: +x.volume || 0 })));
+    try { const pr = (await j(`https://financialmodelingprep.com/stable/profile?symbol=${encodeURIComponent(sym)}&apikey=${k}`))[0] || {};
+      Object.assign(d, { name: pr.companyName, sector: pr.sector, industry: pr.industry, summary: pr.description, website: pr.website, employees: +pr.fullTimeEmployees || null, exchange: pr.exchange || 'Toronto', currency: pr.currency || 'CAD', country: pr.country, figures: { cap: pr.marketCap || pr.mktCap, beta: pr.beta } });
+      if (pr.price) { d.price = pr.price; } } catch {}
+    return d;
+  },
+  async eod(sym) {
+    if (!caCfg.eod) throw Object.assign(new Error('no key'), { code: 'nokey' });
+    const { base, ven } = caParts(sym), from = S.iso(new Date(Date.now() - 400 * 864e5));
+    const r = await j(`https://eodhd.com/api/eod/${encodeURIComponent(base + (ven ? '.V' : '.TO'))}?api_token=${encodeURIComponent(caCfg.eod)}&fmt=json&from=${from}`);
+    if (!Array.isArray(r)) throw new Error(r.message || r.error || 'no data for this ticker on your plan');
+    return fromRows(sym, r.map(x => ({ d: x.date, o: +x.open, h: +x.high, l: +x.low, c: +(x.adjusted_close ?? x.close), v: +x.volume || 0 })), { exchange: ven ? 'TSX Venture' : 'Toronto', currency: 'CAD' });
+  },
+  async av(sym) {
+    if (!caCfg.av) throw Object.assign(new Error('no key'), { code: 'nokey' });
+    const { base, ven } = caParts(sym);
+    const r = await j(`https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol=${encodeURIComponent(base.replace(/-/g, '.') + (ven ? '.TRV' : '.TRT'))}&outputsize=compact&apikey=${encodeURIComponent(caCfg.av)}`);
+    const ts = r['Time Series (Daily)'];
+    if (!ts) throw new Error(r.Note || r.Information || r['Error Message'] || 'no data for this ticker');
+    return fromRows(sym, Object.entries(ts).map(([d, x]) => ({ d, o: +x['1. open'], h: +x['2. high'], l: +x['3. low'], c: +x['4. close'], v: +x['5. volume'] || 0 })), { exchange: ven ? 'TSX Venture' : 'Toronto', currency: 'CAD' });
+  },
+  async td(sym) {
+    if (!keys.t) throw Object.assign(new Error('no key'), { code: 'nokey' });
+    const { base, ven } = caParts(sym);
+    const r = await TD('time_series', `symbol=${encodeURIComponent(base.replace(/-/g, '.'))}&exchange=${ven ? 'TSXV' : 'TSX'}&interval=1day&outputsize=520&order=ASC`);
+    return fromRows(sym, (r.values || []).map(v => ({ d: v.datetime.slice(0, 10), o: +v.open, h: +v.high, l: +v.low, c: +v.close, v: +v.volume || 0 })), { exchange: ven ? 'TSX Venture' : 'Toronto', currency: 'CAD' });
+  },
+};
+async function caFromKeys(sym, src) { // daily cache: free plans allow only a few lookups a day
+  const ck = `ca.${src}.${sym}`, c = store.get(ck, null);
+  if (c && c.day === todayIso() && Date.now() - c.at < (src === 'fmp' || src === 'td' ? 20 * 60e3 : 6 * 3600e3)) return c.d;
+  const d = await CA_SRC[src](sym);
+  store.set(ck, { day: todayIso(), at: Date.now(), d });
+  return d;
+}
 async function caData(sym, fresh) {
   const c = caFile[sym]; if (c && (!fresh || Date.now() - c._at < 3 * 60e3)) return c;
+  const order = caCfg.src === 'auto' ? ['action', 'fmp', 'eod', 'td', 'av'] : [caCfg.src];
+  let firstErr = null;
+  for (const src of order) {
+    try {
+      const d = src === 'action' ? await caAction(sym) : await caFromKeys(sym, src);
+      d._at = Date.now(); caFile[sym] = d; caUsed[sym] = src;
+      hist[sym] = d.daily.map(k => ({ ...k }));
+      if (!live[sym] || !live[sym].fh) live[sym] = { price: d.price ?? d.daily.at(-1).c, prev: d.prev ?? d.daily.at(-2)?.c };
+      const last = hist[sym].at(-1); if (live[sym].price && last.d === todayIso()) last.c = live[sym].price;
+      return d;
+    } catch (e) { if (e.code !== 'nokey' && !(caCfg.src === 'auto' && e.code === 'norepo')) firstErr = firstErr || e; else if (caCfg.src !== 'auto') firstErr = e; }
+  }
+  if (!firstErr) { const e = new Error(caCfg.src === 'auto' ? 'no TSX source available yet (Settings → TSX data)' : 'add a key for ' + CA_NAMES[caCfg.src]); e.code = 'norepo'; throw e; }
+  throw firstErr;
+}
+async function caAction(sym) {
   const repo = ghRepo(); if (!repo) { const e = new Error('TSX data source not set (Settings → TSX data)'); e.code = 'norepo'; throw e; }
   const r = await fetch(`https://raw.githubusercontent.com/${repo}/data/tsx/${encodeURIComponent(sym)}.json?t=${Math.floor(Date.now() / 12e4)}`);
   if (r.status === 404) { const e = new Error(`${sym} isn't tracked yet`); e.code = 404; throw e; }
   if (!r.ok) throw new Error('TSX data: HTTP ' + r.status);
   const d = await r.json();
-  if (!d.daily || !d.daily.length) { const e = new Error(d.error ? `couldn't find ${sym} on the TSX (${d.error})` : 'no TSX data yet'); e.code = 'bad'; throw e; }
-  d._at = Date.now(); caFile[sym] = d;
-  hist[sym] = d.daily.map(k => ({ ...k }));
-  if (!live[sym] || !live[sym].fh) live[sym] = { price: d.price ?? d.daily.at(-1).c, prev: d.prev ?? d.daily.at(-2)?.c };
-  const last = hist[sym].at(-1); if (live[sym].price && last.d === todayIso()) last.c = live[sym].price;
+  if (!d.daily || !d.daily.length) { const blocked = /^failed:/.test(d.error || ''); const e = new Error(blocked ? 'the GitHub Action feed could not reach its data source' : d.error ? `couldn't find ${sym} on the TSX (${d.error})` : 'no TSX data yet'); e.code = blocked ? 'blocked' : 'bad'; throw e; }
   return d;
 }
 async function getCaIndex() {
@@ -592,7 +666,11 @@ async function getEarn(sym) {
   return (earn[sym] = e);
 }
 async function getNews(sym) {
-  if (isCA(sym)) { try { return ((await caData(sym, true)).news || []).slice(0, 30); } catch { return []; } }
+  if (isCA(sym)) {
+    let n = []; try { n = ((await caData(sym, true)).news || []).slice(0, 30); } catch {}
+    if (!n.length && mode === 'live') { try { const from = new Date(); from.setDate(from.getDate() - 14); const r = await FH('company-news', `symbol=${encodeURIComponent(sym)}&from=${S.iso(from)}&to=${todayIso()}`); n = (Array.isArray(r) ? r : []).slice(0, 30); if (caFile[sym]) caFile[sym].news = n; } catch {} }
+    return n;
+  }
   if (mode === 'sample') return [];
   const from = new Date(); from.setDate(from.getDate() - 14);
   const r = await FH('company-news', `symbol=${encodeURIComponent(sym)}&from=${S.iso(from)}&to=${todayIso()}`);
@@ -792,7 +870,7 @@ function renderHeadline() {
   $('#sChg').innerHTML = `<span class="${ch >= 0 ? 'up' : 'dn'}"><b>${sgn(ch)}${usd(Math.abs(price - base))} (${pc(ch)})</b></span> <span class="muted">${lab}</span>${has(dc) && range !== 1 ? ` · <span class="${dc >= 0 ? 'up' : 'dn'}">${pc(dc)}</span> <span class="muted">today</span>` : ''}${liveBadge(sel)}`;
 }
 function liveBadge(sym) {
-  if (isCA(sym) && caFile[sym] && !live[sym]?.fh) return ` · <span class="muted">TSX · delayed · updated ${caAgo(sym)}</span>`;
+  if (isCA(sym) && caFile[sym] && !live[sym]?.fh) return ` · <span class="muted">TSX · ${esc(CA_NAMES[caUsed[sym]] || 'delayed')} · updated ${caAgo(sym)}</span>`;
   if (mode === 'sample') return ' · <span class="muted">sample ticks</span>';
   const t = trades[sym]?.[0]?.t; const m = market();
   if (m.open && t && Date.now() - t < 120e3) return ` · <span class="livedot"></span><span class="muted">Live · last trade ${Math.max(0, Math.round((Date.now() - t) / 1000))}s ago</span>`;
@@ -900,7 +978,7 @@ function renderEps(sym) {
 }
 function renderTape() {
   const t = trades[sel] || [];
-  if (isCA(sel) && caFile[sel] && !t.length) { $('#sTape').innerHTML = `<h3>Price updates</h3><p class="muted small" style="margin:8px 0 0">TSX prices come from your repo's free data feed, refreshed about every 20 minutes during market hours (last update ${caAgo(sel)}). Trade-by-trade data for Toronto needs a paid plan.</p>`; return; }
+  if (isCA(sel) && caFile[sel] && !t.length) { $('#sTape').innerHTML = `<h3>Price updates</h3><p class="muted small" style="margin:8px 0 0">TSX prices for ${esc(sel)} come from ${esc(CA_NAMES[caUsed[sel]] || 'your TSX source')} (last update ${caAgo(sel)}). ${caUsed[sel] === 'action' ? 'It refreshes about every 20 minutes during market hours.' : caUsed[sel] === 'fmp' || caUsed[sel] === 'td' ? 'It refreshes every 20 minutes.' : 'This free source gives end-of-day prices.'}${hist[sel].length < 230 ? ` Only ${hist[sel].length} days of history came back, so the self-teaching forecast skips this stock; EODHD or Financial Modeling Prep give more.` : ''} Trade-by-trade data for Toronto needs a paid plan.</p>`; return; }
   $('#sTape').innerHTML = `<div class="row" style="justify-content:space-between"><h3>${mode === 'sample' ? 'Trades (simulated)' : 'Live trades'}</h3><span class="small">${liveBadge(sel).replace(/^ · /, '')}</span></div>
     ${t.length ? `<div class="tape" style="margin-top:8px">${t.slice(0, 12).map((x, i) => { const pv = t[i + 1]?.p ?? x.p; return `<div><b class="${x.p > pv ? 'up' : x.p < pv ? 'dn' : ''}">${usd(x.p)}</b><span>${x.v ? x.v.toLocaleString() + ' sh' : ''}</span><span class="muted">${new Date(x.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</span></div>`; }).join('')}</div>` : `<p class="muted small" style="margin:8px 0 0">${market().open || mode === 'sample' ? 'Trades will appear here the moment they happen.' : 'The market is closed. Trades stream here from 9:30 to 4:00 New York time.'}</p>`}`;
 }
@@ -1033,7 +1111,7 @@ async function getMood() {
 async function runForecast(force) {
   if (fcBusy || (!force && fc && Date.now() - fcAt < 10 * 60e3)) return; fcBusy = true;
   try {
-    const list = [...new Set(watch)].filter(s => hist[s] && hist[s].length > 260);
+    const list = [...new Set(watch)].filter(s => hist[s] && hist[s].length > 225);
     if (!list.length || !hist.SPY) { $('#fcStatus').textContent = 'Waiting for price history…'; return; }
     const series = [];
     for (const sym of list) { $('#fcStatus').textContent = `Reading ${sym} news…`; let sent = {}; try { sent = await getSent(sym); } catch { sent = store.get('sent.' + sym, {}); } series.push({ sym, daily: hist[sym], sent, bench: hist[benchOf(sym)] || hist.SPY }); }
@@ -1153,6 +1231,7 @@ async function addStock(raw) {
   } catch (e) {
     if (e.code === 'norepo') { addMsg('TSX data needs this site to run on GitHub Pages, or a repo set in Settings → TSX data.', 'dn'); return; }
     if (e.code === 'bad' && !/no TSX data yet/.test(e.message)) { addMsg(esc(e.message[0].toUpperCase() + e.message.slice(1)) + '. Check the ticker.', 'dn'); return; }
+    if (e.code === 'blocked' || (caCfg.src !== 'auto' && caCfg.src !== 'action')) { addMsg(`Couldn't load <b>${esc(sym)}</b>: ${esc(e.message)}. Open <a href="#settings">Settings → TSX data</a> and press <b>Test TSX sources</b> to pick one that works.`, 'dn'); return; }
   }
   // not tracked yet: ask GitHub to start fetching it
   joinWatch(sym); $('#addT').value = '';
@@ -1183,8 +1262,23 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-add]'); if (a) { addStock(a.dataset.add); a.remove(); return; }
   const tr = e.target.closest('[data-track]'); if (tr) { location.hash = 'ideas'; setTimeout(() => { $('#addT').value = tr.dataset.track; addStock(tr.dataset.track); }, 50); }
 });
+$('#caSrc').value = caCfg.src; $('#kFmp').value = caCfg.fmp; $('#kEod').value = caCfg.eod; $('#kAv').value = caCfg.av;
+const readCaCfg = () => { caCfg = { src: $('#caSrc').value, fmp: $('#kFmp').value.trim(), eod: $('#kEod').value.trim(), av: $('#kAv').value.trim() }; store.set('caCfg', caCfg); Object.keys(caFile).forEach(k => { delete caFile[k]; delete hist[k]; delete prof[k]; delete earn[k]; }); };
+$('#caSrc').onchange = () => { readCaCfg(); toast('TSX source: ' + $('#caSrc').selectedOptions[0].textContent.split(' (')[0]); loadPredictions(); };
+$('#caTest').onclick = async () => {
+  readCaCfg(); $('#caTestOut').innerHTML = 'Testing with RY.TO…';
+  const rows = [];
+  for (const src of ['action', 'fmp', 'eod', 'av', 'td']) {
+    let line;
+    try { const d = src === 'action' ? await caAction('RY.TO') : await CA_SRC[src]('RY.TO'); line = `<span class="up">✓ ${CA_NAMES[src]}</span>: ${d.daily.length} days of prices, latest $${(+d.price).toFixed(2)}${d.daily.length < 230 ? ' (too short for the forecast)' : ''}${d.summary ? ', company description' : ''}`; }
+    catch (e) { line = e.code === 'nokey' ? `<span class="muted">– ${CA_NAMES[src]}: no key entered</span>` : `<span class="dn">✗ ${CA_NAMES[src]}</span>: ${esc(String(e.message).slice(0, 140))}`; }
+    rows.push(line); $('#caTestOut').innerHTML = rows.join('<br>') + '<br><span class="muted">Testing…</span>';
+  }
+  $('#caTestOut').innerHTML = rows.join('<br>') + '<br><span class="muted">Pick one that shows ✓ above, or leave it on Auto.</span>';
+};
 $('#ghRepo').value = gh.repo; $('#ghRepo').placeholder = ghRepo() || 'owner/repo'; $('#ghTok').value = gh.token;
 $('#ghSave').onclick = async () => {
+  readCaCfg();
   gh = { repo: $('#ghRepo').value.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, ''), token: $('#ghTok').value.trim() }; store.set('gh', gh); caIndex = null;
   $('#ghDiag').innerHTML = 'Checking…';
   const out = [];
@@ -1477,6 +1571,14 @@ renderStatus(); route();
   store.get('caPending', []).forEach(waitForCa);
 })();
 }
+
+/* site switcher: build links from the real address (works with or without a trailing slash) */
+(() => {
+  const p = location.pathname, last = p.split('/').pop();
+  const dir = p.endsWith('/') ? p : /\.[a-z0-9]+$/i.test(last) ? p.replace(/[^/]*$/, '') : p + '/';
+  if (!/^https?:$/.test(location.protocol)) return;
+  document.querySelectorAll('[data-site]').forEach(a => { a.href = location.origin + (a.dataset.site === 'stocks' ? dir + 'stocks/' : dir.replace(/stocks\/$/, '')); });
+})();
 </script>
 </body>
 </html>
